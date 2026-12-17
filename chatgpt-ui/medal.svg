@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 206">
+<defs><linearGradient id="rim" x2="0.8" y2="1"><stop stop-color="#fff5ca"/><stop offset=".18" stop-color="#ffb756"/><stop offset=".45" stop-color="#ff590b"/><stop offset=".6" stop-color="#ffbd67"/><stop offset=".85" stop-color="#ff792c"/><stop offset="1" stop-color="#e53700"/></linearGradient>
+<linearGradient id="face" x1="0" x2="0.8" y2="1"><stop stop-color="#ffc571"/><stop offset=".45" stop-color="#ff7316"/><stop offset="1" stop-color="#ed3d00"/></linearGradient>
+<linearGradient id="star" x2=".4" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fff8e9"/><stop offset="1" stop-color="#ffd7a1"/></linearGradient>
+<path id="badge" d="M100 16 152 31 176 78 161 130 115 155 63 141 37 94 51 42Z"/>
+<path id="s" d="M105 44 118 72 149 76 126 98 131 128 104 113 77 127 83 97 62 75 92 71Z"/>
+</defs>
+<g transform="rotate(14,100,100)">
+<path d="m54 98-24 88 34-16 20 24 18-66 34 62 14-29 36 6-51-78" fill="#be3005"/><path d="M61 112 40 182l24-12 20 24 22-78m-8 10 43 62 11-28 34 7-48-74" fill="url(#face)"/>
+<path d="m75 128-12 42m64-47 23 38" stroke="#ffad65" stroke-width="5"/>
+<use href="#badge" fill="#b93000" transform="translate(-7 7)" stroke="#bd3300" stroke-width="10" stroke-linejoin="round"/>
+<use href="#badge" fill="url(#face)" stroke="url(#rim)" stroke-width="12" stroke-linejoin="round"/>
+<use href="#badge" fill="none" stroke="#ffcf8a" stroke-width="1.4" stroke-linejoin="round"/>
+<circle cx="106" cy="86" r="58" fill="none" stroke="#df4300" stroke-width="2"/>
+<circle cx="106" cy="88" r="57" fill="none" stroke="#ffaf53" stroke-width="2"/>
+<use href="#s" fill="#b93200" stroke="#b93200" stroke-linejoin="round" stroke-width="4" transform="translate(-3 5)"/>
+<use href="#s" fill="url(#star)" stroke="url(#star)" stroke-linejoin="round" stroke-width="4"/></g></svg>

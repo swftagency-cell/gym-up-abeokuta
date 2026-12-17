@@ -1,0 +1,40 @@
+{
+  "name": "gym-up",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "dev:php": "cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan serve --host=127.0.0.1 --port=8000",
+    "serve:all": "cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan serve --host=0.0.0.0 --port=3000",
+    "sync:ui": "cp -R chatgpt-ui/. backend/public/ && mv backend/public/index.html backend/public/spa.html",
+    "package:publish": "bash scripts/package-publish.sh",
+    "build:spa": "STATIC_EXPORT=true next build && rm -rf backend/public/_next && cp -R out/_next backend/public/_next && cp out/manifest.json backend/public/manifest.json && cp out/index.html backend/public/spa.html",
+    "test:php": "cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan test",
+    "migrate:php": "cd backend && /Applications/XAMPP/xamppfiles/bin/php artisan migrate:fresh --seed",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.6.0",
+    "lucide-react": "^0.487.0",
+    "next": "^15.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "prisma": "^6.6.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

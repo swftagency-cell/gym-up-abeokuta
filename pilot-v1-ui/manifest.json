@@ -1,0 +1,10 @@
+{
+  "name": "Gym Up — Abeokuta Fitness Pilot",
+  "short_name": "Gym Up",
+  "description": "Find your gym. Build your crew. Scan your meals. See your progress.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F262E",
+  "theme_color": "#0F8B7E",
+  "icons": []
+}

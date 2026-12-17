@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+dist
+bin
+prisma/dev.db*
+backend/vendor
+backend/node_modules
+backend/.env
+backend/database/database.sqlite*
+backend/storage/logs/*.log
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*.php
+.git
+.env*

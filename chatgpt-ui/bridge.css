@@ -1,0 +1,222 @@
+/* Companion styles matching Gym Up's exact design tokens (--orange, --ink, --soft, --line) */
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.chipBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 40px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.chipBtn:hover,
+.chipBtn.picked {
+  background: #fff0e6;
+  border-color: #ffdac6;
+  color: #ba400e;
+}
+
+.authTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--soft);
+  padding: 5px;
+  border-radius: 40px;
+  margin-bottom: 16px;
+}
+
+.authTabs button {
+  min-height: 38px;
+  border-radius: 40px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.authTabs button.picked {
+  background: var(--ink);
+  color: #fff;
+}
+
+.demoRoster {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.demoRoster small.caption {
+  display: block;
+  font-size: 0.77rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #666761;
+  margin-bottom: 10px;
+}
+
+.demoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.demoCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #fafaf8;
+  cursor: pointer;
+  transition: border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+
+.demoCard:hover {
+  border-color: var(--orange);
+  background: #fff4ed;
+}
+
+.demoCard b {
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.demoCard small {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.aiPlateBox {
+  background: linear-gradient(120deg, #fff6ef, #fff);
+  border: 1px solid #ffdac6;
+  border-radius: 16px;
+  padding: 14px;
+  margin: 12px 0;
+}
+
+.aiPlateBox .plateHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.aiPlateBox .plateBadge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #ba400e;
+  background: #ffebe0;
+  padding: 3px 9px;
+  border-radius: 30px;
+}
+
+.aiPlateRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.aiPlateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.slotTag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #fff0e6;
+  color: #ba400e;
+  margin-right: 6px;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #eef8f3;
+  color: #1d6b48;
+}
+
+.statusBadge.pending {
+  background: #fff4e5;
+  color: #a1580a;
+}
+
+.deskSection {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.deskSection h3 {
+  font-size: 0.96rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.deskActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.miniBtn {
+  padding: 6px 12px;
+  border-radius: 30px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: var(--ink);
+  color: #fff;
+}
+
+.miniBtn.orange {
+  background: var(--orange);
+}
+
+.miniBtn.ghost {
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+/* Ensure clean single custom chevron on WebKit/macOS selects */
+select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}

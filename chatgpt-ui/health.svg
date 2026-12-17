@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 144" fill="none">
+<defs>
+<linearGradient id="band"><stop stop-color="#151515"/><stop offset=".5" stop-color="#3c3b39"/><stop offset="1" stop-color="#171614"/></linearGradient>
+<linearGradient id="titanium" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#8e8b85"/><stop offset=".18" stop-color="#d7d3ca"/><stop offset=".38" stop-color="#f8f6ed"/><stop offset=".56" stop-color="#87857e"/><stop offset=".82" stop-color="#d1cfc7"/><stop offset="1" stop-color="#595856"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#383838"/><stop offset=".5" stop-color="#101010"/></linearGradient>
+<linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff6058"/><stop offset="1" stop-color="#f41853"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#ff5d22" stop-opacity="0"/><stop offset=".45" stop-color="#ff692d"/><stop offset=".55" stop-color="#ff4552"/><stop offset="1" stop-color="#ff5d22" stop-opacity="0"/></linearGradient>
+<filter id="shadow" x="-60%" y="-60%" width="220%" height="250%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#42251f" flood-opacity=".25"/></filter>
+</defs>
+<path d="M0 76H45l9-9 9 9h9l11-37 14 60 11-23h215l10-14 8 14h12l8-29 10 46 8-17h51" stroke="url(#fade)" stroke-width="2.5" stroke-linejoin="round"/>
+<g transform="rotate(-13 183 74)" filter="url(#shadow)">
+<rect x="154" y="-30" rx="13" width="64" height="217" fill="url(#band)"/>
+<rect x="227" y="43" width="12" height="22" rx="5" fill="url(#titanium)"/>
+<rect x="231" y="46" width="4" height="16" rx="2" fill="#ff632c"/>
+<rect x="229" y="73" width="6" height="28" rx="3" fill="url(#titanium)"/>
+<rect x="138" y="17" width="96" height="110" rx="28" fill="url(#titanium)"/>
+<rect x="142" y="21" width="88" height="102" rx="25" fill="url(#glass)" stroke="#171716" stroke-width="3"/>
+<g transform="translate(186 72)" stroke-width="7.2" stroke-linecap="round">
+<circle r="32" stroke="#59232f"/><circle r="32" stroke="#ff3e62" stroke-dasharray="157 202" transform="rotate(-90)"/>
+<circle r="23" stroke="#294026"/><circle r="23" stroke="#baff32" stroke-dasharray="93 145" transform="rotate(-90)"/>
+<circle r="14" stroke="#0d444b"/><circle r="14" stroke="#33e4f2" stroke-dasharray="72 89" transform="rotate(-90)"/>
+</g></g>
+<g transform="rotate(11 254 79)" filter="url(#shadow)"><rect x="220" y="42" width="76" height="76" rx="19" fill="#fff"/>
+<path d="M258 103C253 99 232 85 232 71c0-14 17-21 26-8 9-13 26-6 26 8 0 14-21 28-26 32Z" fill="url(#red)"/></g>
+</svg>

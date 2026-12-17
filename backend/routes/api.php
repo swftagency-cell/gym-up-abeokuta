@@ -1,0 +1,73 @@
+<?php
+
+use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ChatGptHubController;
+use App\Http\Controllers\Api\CreatorController;
+use App\Http\Controllers\Api\CrewController;
+use App\Http\Controllers\Api\GymController;
+use App\Http\Controllers\Api\NutritionController;
+use App\Http\Controllers\Api\OfferController;
+use App\Http\Controllers\Api\OpsController;
+use App\Http\Controllers\Api\PaystackWebhookController;
+use App\Http\Controllers\Api\StaffController;
+use App\Http\Controllers\Api\WorkoutController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', fn () => response()->json([
+    'ok' => true,
+    'service' => 'gym-up-php-backend',
+    'framework' => 'Laravel '.app()->version(),
+    'php' => PHP_VERSION,
+    'timezone' => 'Africa/Lagos',
+]));
+
+// ChatGPT UI Hub, Marketplace, Community, Pictures & Personal State Sync
+Route::get('/feed', [ChatGptHubController::class, 'feed']);
+Route::post('/update', [ChatGptHubController::class, 'update']);
+Route::get('/picture/{id}', [ChatGptHubController::class, 'picture']);
+
+// Identity & Session
+Route::get('/auth/me', [AuthController::class, 'me']);
+Route::post('/auth/login', [AuthController::class, 'login']);
+Route::post('/auth/register', [AuthController::class, 'register']);
+Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+// Account, Privacy & NDPA 2023 Data Export
+Route::patch('/account', [AccountController::class, 'update']);
+Route::get('/account/export', [AccountController::class, 'export']);
+
+// Progress: Workouts & XP
+Route::get('/workouts', [WorkoutController::class, 'index']);
+Route::post('/workouts', [WorkoutController::class, 'store']);
+Route::delete('/workouts/{id}', [WorkoutController::class, 'destroy']);
+
+// Scan & Track My Calories (AI Photo + Barcode + Nigerian Food Library + Private Logs)
+Route::get('/nutrition/foods', [NutritionController::class, 'foods']);
+Route::post('/nutrition/scan-photo', [NutritionController::class, 'scanPhoto']);
+Route::get('/nutrition/scan-barcode', [NutritionController::class, 'scanBarcode']);
+Route::get('/nutrition/meals', [NutritionController::class, 'indexMeals']);
+Route::post('/nutrition/meals', [NutritionController::class, 'storeMeal']);
+Route::delete('/nutrition/meals/{id}', [NutritionController::class, 'destroyMeal']);
+
+// Gyms & Staff Desk
+Route::get('/gyms', [GymController::class, 'index']);
+Route::get('/gyms/staff', [StaffController::class, 'show']);
+Route::patch('/gyms/staff', [StaffController::class, 'update']);
+Route::post('/gyms/{slug}/visit', [GymController::class, 'requestVisit']);
+
+// Crews, Challenges & Funded Offers
+Route::get('/crews', [CrewController::class, 'index']);
+Route::post('/crews', [CrewController::class, 'action']);
+Route::post('/challenges/join', [CrewController::class, 'joinChallenge']);
+Route::get('/offers', [OfferController::class, 'index']);
+Route::post('/offers', [OfferController::class, 'claim']);
+
+// Creators & Commerce
+Route::get('/creators', [CreatorController::class, 'index']);
+Route::post('/creators', [CreatorController::class, 'createOrder']);
+Route::post('/webhooks/paystack', [PaystackWebhookController::class, 'handle']);
+
+// Pilot Operations & Audit
+Route::get('/ops', [OpsController::class, 'index']);
+Route::patch('/ops', [OpsController::class, 'update']);

@@ -1,0 +1,454 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String                @id @default(cuid())
+  email                  String                @unique
+  passwordHash           String
+  displayName            String
+  role                   String                @default("MEMBER") // MEMBER | GYM_STAFF | CREATOR | OPERATOR
+  area                   String                @default("Kuto, Abeokuta")
+  primaryGoal            String                @default("Build consistent training habits")
+  weeklySessionGoal      Int                   @default(3)
+  dailyCalorieGoal       Int?                  // Optional, user-chosen (never forced universal target)
+  dailyProteinGoalG      Int?
+  defaultVisibility      String                @default("PRIVATE") // PRIVATE | CREW | PUBLIC
+  quietHoursStart        String                @default("21:00")
+  quietHoursEnd          String                @default("07:00")
+  workoutReminders       Boolean               @default(true)
+  crewDigests            Boolean               @default(true)
+  isAdultConfirmed       Boolean               @default(true)
+  marketingConsent       Boolean               @default(false)
+  researchConsent        Boolean               @default(true)
+  comebackModeActive     Boolean               @default(false)
+  deletionRequestedAt    DateTime?
+  staffGymId             String?
+  staffGym               Gym?                  @relation("GymStaffMembers", fields: [staffGymId], references: [id])
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+
+  consents               ConsentRecord[]
+  workouts               WorkoutSession[]
+  mealLogs               MealLog[]
+  milestones             Milestone[]
+  visitRequests          VisitRequest[]
+  entitlements           Entitlement[]
+  crewMemberships        CrewMembership[]
+  hostedCrews            Crew[]                @relation("CrewHost")
+  crewPosts              CrewPost[]
+  crewComments           CrewComment[]
+  reportsFiled           ModerationReport[]
+  challengeEnrollments   ChallengeEnrollment[]
+  xpEntries              XpEntry[]
+  offerClaims            OfferClaim[]
+  creatorProfile         CreatorProfile?
+  orders                 Order[]
+  auditEvents            AuditEvent[]
+  blocksInitiated        UserBlock[]           @relation("Blocker")
+  blocksReceived         UserBlock[]           @relation("Blocked")
+}
+
+model ConsentRecord {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consentType String   // SERVICE_TERMS | PRIVACY_NOTICE | MARKETING | RESEARCH_CONTACT | AI_MEAL_ESTIMATE
+  granted     Boolean
+  version     String   @default("1.0")
+  createdAt   DateTime @default(now())
+}
+
+model Gym {
+  id                 String                @id @default(cuid())
+  slug               String                @unique
+  name               String
+  area               String
+  address            String
+  managerName        String
+  managerContact     String
+  openingHours       String
+  equipmentJson      String                // JSON string array
+  amenitiesJson      String                // JSON string array
+  womenOnlySessions  String?
+  accessibilityNotes String?
+  beginnerInduction  Boolean               @default(true)
+  cancellationTerms  String
+  description        String
+  isVerified         Boolean               @default(true)
+  isClosed           Boolean               @default(false)
+  verifiedAt         DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  plans              MembershipPlan[]
+  visitRequests      VisitRequest[]
+  entitlements       Entitlement[]
+  crews              Crew[]
+  staffMembers       User[]                @relation("GymStaffMembers")
+  challengeEntries   ChallengeEnrollment[]
+  orders             Order[]
+}
+
+model MembershipPlan {
+  id                 String         @id @default(cuid())
+  gymId              String
+  gym                Gym            @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  name               String
+  durationDays       Int            @default(30)
+  priceKobo          Int            // Integer minor units (NGN * 100)
+  joiningFeeKobo     Int            @default(0)
+  accessRestrictions String         @default("Full access during published opening hours")
+  isActive           Boolean        @default(true)
+  visitRequests      VisitRequest[]
+  orders             Order[]
+}
+
+model VisitRequest {
+  id                 String          @id @default(cuid())
+  userId             String
+  user               User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymId              String
+  gym                Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  planId             String?
+  plan               MembershipPlan? @relation(fields: [planId], references: [id])
+  preferredDate      String
+  note               String?
+  status             String          @default("PENDING") // PENDING | CONFIRMED | VISITED | CANCELLED
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model Entitlement {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymId             String
+  gym               Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  planNameSnapshot  String
+  priceKoboSnapshot Int
+  termsSnapshot     String
+  status            String   @default("ACTIVE") // ACTIVE | EXPIRED | PENDING_PAYMENT | REVOKED
+  startAt           DateTime
+  endAt             DateTime
+  qrToken           String   @unique
+  qrExpiresAt       DateTime
+  orderId           String?
+  createdAt         DateTime @default(now())
+}
+
+model WorkoutSession {
+  id                   String     @id @default(cuid())
+  userId               String
+  user                 User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                String
+  category             String     @default("Strength") // Strength | Cardio | Mobility | Group Class | Recovery
+  durationMin          Int
+  note                 String?
+  performedAt          DateTime   @default(now())
+  visibility           String     @default("PRIVATE") // PRIVATE | CREW | PUBLIC
+  source               String     @default("SELF_REPORTED") // SELF_REPORTED | GYM_CONFIRMED
+  clientIdempotencyKey String?    @unique
+  deletedAt            DateTime?
+  createdAt            DateTime   @default(now())
+
+  crewPosts            CrewPost[]
+}
+
+model FoodItem {
+  id               String        @id @default(cuid())
+  name             String
+  localAliases     String        @default("")
+  category         String        // NIGERIAN_MAIN | SWALLOW | SOUP_STEW | PROTEIN | SNACK | DRINK | PACKAGED | EVERYDAY
+  barcode          String?       @unique
+  servingLabel     String        // e.g. "1 cooking spoon", "1 wrap", "1 piece", "1 bottle (500ml)"
+  servingGrams     Int
+  caloriesKcal     Int
+  proteinG         Float
+  carbsG           Float
+  fatG             Float
+  affordabilityTag String        @default("Budget-friendly")
+  substitutions    String?
+  isReviewed       Boolean       @default(true)
+  mealLogItems     MealLogItem[]
+}
+
+model MealLog {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mealType          String        // BREAKFAST | LUNCH | DINNER | SNACK
+  loggedAt          DateTime      @default(now())
+  source            String        // AI_PHOTO | BARCODE | LOCAL_LIBRARY | MANUAL
+  totalCaloriesKcal Int
+  totalProteinG     Float
+  totalCarbsG       Float
+  totalFatG         Float
+  aiConfidence      String?       // HIGH | MEDIUM | ESTIMATE
+  userConfirmed     Boolean       @default(true)
+  note              String?
+  visibility        String        @default("PRIVATE") // Always private by default
+  deletedAt         DateTime?
+  createdAt         DateTime      @default(now())
+
+  items             MealLogItem[]
+}
+
+model MealLogItem {
+  id           String    @id @default(cuid())
+  mealLogId    String
+  mealLog      MealLog   @relation(fields: [mealLogId], references: [id], onDelete: Cascade)
+  foodItemId   String?
+  foodItem     FoodItem? @relation(fields: [foodItemId], references: [id])
+  name         String
+  quantity     Float     @default(1)
+  unitLabel    String
+  caloriesKcal Int
+  proteinG     Float
+  carbsG       Float
+  fatG         Float
+}
+
+model Milestone {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code        String
+  title       String
+  description String
+  achievedAt  DateTime @default(now())
+
+  @@unique([userId, code])
+}
+
+model Crew {
+  id          String           @id @default(cuid())
+  slug        String           @unique
+  name        String
+  description String
+  type        String           @default("GYM_CREW") // GYM_CREW | FRIEND_CREW
+  gymId       String?
+  gym         Gym?             @relation(fields: [gymId], references: [id])
+  hostId      String
+  host        User             @relation("CrewHost", fields: [hostId], references: [id])
+  rules       String
+  isPrivate   Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+
+  memberships CrewMembership[]
+  posts       CrewPost[]
+}
+
+model CrewMembership {
+  id       String   @id @default(cuid())
+  crewId   String
+  crew     Crew     @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     String   @default("MEMBER") // MEMBER | HOST | STAFF
+  status   String   @default("ACTIVE") // ACTIVE | MUTED | LEFT | REVOKED
+  joinedAt DateTime @default(now())
+
+  @@unique([crewId, userId])
+}
+
+model CrewPost {
+  id                 String          @id @default(cuid())
+  crewId             String
+  crew               Crew            @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  authorId           String
+  author             User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  type               String          @default("POST") // POST | ANNOUNCEMENT | MOMENT | EVENT
+  title              String?
+  body               String
+  workoutId          String?
+  workout            WorkoutSession? @relation(fields: [workoutId], references: [id])
+  encouragementCount Int             @default(0)
+  isPinned           Boolean         @default(false)
+  isHidden           Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+
+  comments           CrewComment[]
+}
+
+model CrewComment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      CrewPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ModerationReport {
+  id             String   @id @default(cuid())
+  reporterId     String
+  reporter       User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType     String   // POST | COMMENT | USER | PROGRAM
+  targetId       String
+  reason         String
+  severity       String   @default("ROUTINE") // ROUTINE | FINANCIAL_OR_SAFETY | CRITICAL
+  status         String   @default("OPEN") // OPEN | TRIAGED | RESOLVED | DISMISSED
+  resolutionNote String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model UserBlock {
+  id            String   @id @default(cuid())
+  blockerId     String
+  blocker       User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedUserId String
+  blockedUser   User     @relation("Blocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+
+  @@unique([blockerId, blockedUserId])
+}
+
+model Challenge {
+  id              String                @id @default(cuid())
+  slug            String                @unique
+  title           String
+  description     String
+  startDate       DateTime
+  endDate         DateTime
+  rules           String
+  minCohortPerGym Int                   @default(15)
+  isActive        Boolean               @default(true)
+  enrollments     ChallengeEnrollment[]
+}
+
+model ChallengeEnrollment {
+  id                 String    @id @default(cuid())
+  challengeId        String
+  challenge          Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymId              String?
+  gym                Gym?      @relation(fields: [gymId], references: [id])
+  weeklyGoalSnapshot Int
+  joinedAt           DateTime  @default(now())
+
+  @@unique([challengeId, userId])
+}
+
+model XpEntry {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount          Int
+  ruleVersion     String   @default("v1")
+  sourceEventType String   // WORKOUT_LOGGED | WEEKLY_GOAL | MEAL_LOG_DAILY | CHALLENGE_JOIN | REVERSAL
+  sourceEventId   String
+  note            String
+  createdAt       DateTime @default(now())
+
+  @@unique([sourceEventType, sourceEventId, ruleVersion])
+}
+
+model MerchantOffer {
+  id            String       @id @default(cuid())
+  merchantName  String
+  title         String
+  description   String
+  discountLabel String
+  minSpendKobo  Int          @default(0)
+  totalStock    Int
+  claimedCount  Int          @default(0)
+  expiresAt     DateTime
+  terms         String
+  isActive      Boolean      @default(true)
+  claims        OfferClaim[]
+}
+
+model OfferClaim {
+  id         String        @id @default(cuid())
+  offerId    String
+  offer      MerchantOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  claimCode  String        @unique
+  status     String        @default("CLAIMED") // CLAIMED | REDEEMED | EXPIRED
+  claimedAt  DateTime      @default(now())
+  redeemedAt DateTime?
+
+  @@unique([offerId, userId])
+}
+
+model CreatorProfile {
+  id                    String           @id @default(cuid())
+  userId                String           @unique
+  user                  User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName           String
+  area                  String           @default("Abeokuta, Ogun State")
+  bio                   String
+  areaOfPractice        String
+  identityVerified      Boolean          @default(true)
+  qualificationsChecked String           // Kept strictly separate from identityVerified per Blueprint p.10 & p.20
+  qualificationNote     String
+  sampleTipTitle        String
+  sampleTipBody         String
+  programs              CreatorProgram[]
+}
+
+model CreatorProgram {
+  id                 String         @id @default(cuid())
+  creatorId          String
+  creator            CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title              String
+  summary            String
+  audience           String
+  prerequisites      String
+  durationWeeks      Int
+  equipmentNeeded    String
+  deliveryFormat     String         @default("Manual pilot delivery + weekly check-in")
+  accessPeriod       String         @default("90 days")
+  supportPromise     String         @default("Replies within 24 hours (Mon-Sat)")
+  priceKobo          Int
+  refundPolicy       String
+  versionDate        String         @default("2026-10-15")
+  allergenDisclaimer String?
+  isNutritionRelated Boolean        @default(false)
+  samplePreviewJson  String         // JSON array of sample sessions or meal ideas
+  isApproved         Boolean        @default(true)
+  isPublished        Boolean        @default(true)
+  orders             Order[]
+}
+
+model Order {
+  id                String          @id @default(cuid())
+  userId            String
+  user              User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind              String          // MEMBERSHIP | CREATOR_PROGRAM
+  gymId             String?
+  gym               Gym?            @relation(fields: [gymId], references: [id])
+  planId            String?
+  plan              MembershipPlan? @relation(fields: [planId], references: [id])
+  programId         String?
+  program           CreatorProgram? @relation(fields: [programId], references: [id])
+  amountKobo        Int
+  currency          String          @default("NGN")
+  status            String          @default("PENDING") // PENDING | PAID | FAILED | REFUND_REQUESTED | REFUNDED
+  providerRef       String          @unique
+  priceSnapshotJson String
+  idempotencyKey    String          @unique
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model AuditEvent {
+  id           String   @id @default(cuid())
+  actorId      String?
+  actor        User?    @relation(fields: [actorId], references: [id])
+  action       String
+  targetType   String
+  targetId     String
+  metadataJson String   @default("{}")
+  createdAt    DateTime @default(now())
+}

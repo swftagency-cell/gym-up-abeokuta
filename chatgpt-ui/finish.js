@@ -1,0 +1,360 @@
+'use strict'
+// Entry, navigation, local preferences, 4-step survey, standalone PHP Auth, and Gym Owner / Admin Desk.
+let appReady=false,scope='guest',draft=null,stage=0,destination='',flowReturn='',startedNative=false,authMode='login'
+const navTitles={Today:'Today',Workouts:'Workouts',Nutrition:'Nutrition',Dashboard:'Progress',Discover:'Gyms',Community:'Community',Marketplace:'Shop',Settings:'Settings'}
+const navShort={...navTitles,Workouts:'Train',Nutrition:'Food'}
+const subPages=['Community','Marketplace','Settings']
+const deviceKey=k=>scope==='guest'&&k==='logs'?'gymup:v1':scope==='guest'&&k==='shop'?'gymup:shop':'gymup:'+scope+':'+k
+const localRead=(k,def)=>{try{return JSON.parse(localStorage.getItem(deviceKey(k))||'null')??def}catch{return def}}
+const isEntry=()=>page==='SignIn'||page==='Setup'
+const profileOptions=()=>({start:'Today',motion:true,training:true,orders:true,...state.options})
+function applyOptions(){document.documentElement.classList.toggle('stillUI',!profileOptions().motion)}
+const logo=()=>'<div class="brand"><img src="mark.svg" alt="">GYM UP</div>'
+const goBack=()=>btn('uback',I('ChevronLeft',17)+'Back','text')
+const signOut=()=>btn('usignout',I('LogOut',18)+' Sign out','exitAccount')
+function defaultScreen(){return Object.hasOwn(pages,profileOptions().start)?profileOptions().start:'Today'}
+function readRoute(){
+ let name=location.hash.slice(1).split('/')[0]
+ if(name==='Progress')return 'Dashboard'
+ return Object.hasOwn(navTitles,name)||['Setup','SignIn'].includes(name)?name:defaultScreen()
+}
+function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
+function openScreen(name){
+ closeModal();page=name;week=0;studio=false
+ applyOptions();render()
+ window.scrollTo(0,0)
+ if(!isEntry()){
+  if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
+  openDeepLink()
+ }
+}
+function navigate(name,replace=false){
+ if(!Object.hasOwn(navTitles,name))return
+ if(!state.onboarded)return startSurvey()
+ if(replace)replaceRoute(name)
+ changePage(name)
+ openScreen(name)
+}
+function route(){
+ if(!appReady)return
+ const n=readRoute()
+ if(n==='SignIn'){openScreen('SignIn');return}
+ if(n==='Setup'||!state.onboarded){
+  if(!state.onboarded&&n!=='Setup'&&!localRead('setup',null)){
+   destination=location.hash.slice(1);openScreen('SignIn');return
+  }
+  return startSurvey()
+ }
+ openScreen(n)
+}
+window.addEventListener('hashchange',route)
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+
+function loadDevice(){
+ scope=hub.scope||(hub.signed?hub.me||'signed':'guest')
+ const serverState=hub.signed&&hub.savedState?hub.savedState:null
+ const old=localRead('logs',null)
+ state=serverState||old||initial(false)
+ if(serverState)localStorage.setItem(deviceKey('logs'),JSON.stringify(state))
+ if(!serverState&&old?.seed&&!old.personal&&!old.onboarded&&old.name==='Tobi'&&old.goal===5&&old.cal===2400&&old.workouts?.length===9&&old.meals?.length===3){
+  const fixture=initial(true)
+  const shift=(Date.parse(old.start)-Date.parse(fixture.start))/86400000
+  const shifted=rows=>rows.map(r=>({...r,day:new Date(Date.parse(r.day)+shift*86400000).toISOString().slice(0,10)}))
+  if(Number.isInteger(shift)&&JSON.stringify(old.workouts)===JSON.stringify(shifted(fixture.workouts))&&JSON.stringify(old.meals)===JSON.stringify(shifted(fixture.meals))){
+   state={...old,workouts:[],meals:[],seed:false,joined:false,name:'Athlete',start:key()}
+  }
+ }
+ if(!old&&!serverState)state.name=hub.userName?hub.userName.split(' ')[0]:'Athlete'
+ localShop=localRead('shop',freshShop())
+ slide=state.session?.plan??recommendation({...prefs(),place:state.place})
+ applyOptions()
+}
+
+async function launch(){
+ await sync();loadDevice()
+ appReady=true;document.body.classList.remove('booting')
+ let requested=readRoute()
+ if(requested==='SignIn'){openScreen('SignIn');return}
+ if(!state.onboarded){
+  destination=location.hash.slice(1)
+  if(['Setup','SignIn'].includes(requested))destination=''
+  if(localRead('setup',null)||requested==='Setup'||(hub.signed&&!state.onboarded))startSurvey()
+  else openScreen('SignIn')
+ }else route()
+}
+
+function headerView(){
+ document.title='Gym Up — '+navTitles[page]
+ $('nav').innerHTML=Object.entries(pages).map(([name,icon])=>btn('nav:'+name,I(icon,18)+`<span>${navTitles[name]}</span><span class="short">${navShort[name]}</span>`,(page===name?'active ':'')+(subPages.includes(name)?'desktopNav':''),navTitles[name])).join('')+
+ btn('umenu',I('Menu',20)+'More','mobileMenu '+(subPages.includes(page)?'active':''),'More')
+ document.querySelectorAll('nav .active').forEach(el=>el.setAttribute('aria-current','page'))
+ $('#account').innerHTML=circle('alerts','Bell','Notifications',hasUpdates()?'new':'')+btn('umenu',privateAvatar()+I('ChevronDown',16),'profile','Account menu')
+}
+
+const tile=(a,icon,title,detail='')=>btn(a,`<span class="menuIcon">${I(icon,19)}</span><span>${title}${detail?`<small>${E(detail)}</small>`:''}</span>${I('ChevronRight',17)}`,'menuRow')
+const canOpenDesk=()=>hub.signed&&['GYM_STAFF','OPERATOR'].includes(hub.userRole)
+
+function menuSheet(){
+ const places=[['Community','Users','Community'],['Marketplace','ShoppingBag','Marketplace'],['Dashboard','ChartSpline','My progress'],['Settings','Settings','Settings']]
+ dialog('Menu',`<div class="sheetBody">
+ ${btn('nav:Dashboard',privateAvatar()+`<span><strong>${E(privateName())}</strong><small>${hub.signed?E(hub.userEmail||'Signed in'):'Guest on this device'}</small></span>`+I('ChevronRight',18),'personSummary')}
+ <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
+ ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Manage visits, supplements & reports'):''}
+ ${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
+ ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or switch role','primary wide')}</div>`)
+ modal.classList.add('sheet')
+}
+
+function hasUpdates(){const o=profileOptions();return !!((o.training&&!state.read)||(o.orders&&allOrders().length&&state.orderToken!==ordersToken()))}
+function ordersToken(){return allOrders().map(o=>o.id+o.status).join(',')+'-'+(hub.messages||[]).length}
+function showUpdates(){
+ const o=profileOptions()
+ state.read=true;state.orderToken=ordersToken();save();render()
+ let rows=o.orders?orderNotice():''
+ if(o.training)rows+=listItem('Dumbbell',state.session?'Resume your session':'Your next workout',plans[slide].slice(0,2).join(' '),circle('details:'+slide,'ChevronRight','Workout plan'))+listItem('Trophy','4-week consistency',state.joined?'View your progress.':'Join the challenge.',circle('challenge','ChevronRight','View challenge'))
+ dialog('Notifications',(rows||empty('You’re all caught up.'))+btn('nav:Settings','Notification settings','wide text'))
+}
+
+const toggleOption=(k,title,detail)=>`<label class="toggleRow"><span>${title}<small>${detail}</small></span><input type="checkbox" role="switch" data-pref="${k}" ${profileOptions()[k]?'checked':''}></label>`
+
+function settingsPage(){
+ const o=profileOptions(),p=prefs()
+ return head(I('Settings',15)+'My account','Settings',btn('nav:Dashboard',I('ChartSpline',17)+'Progress','pill'))+
+ `<div class="settingsLayout">
+ <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · PHP Cloud Sync':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
+ ${tile('xmember','UserRound',hub.me?'Community profile':hub.signed?'Create community profile':'Sign in for community',hub.me?'Your public details':'For posting, following and selling')}
+ ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Confirm gym visits & review listings'):''}
+ ${tile('uauth','UserRoundCog','Switch account / Pilot roles','Test Member, Coach, Gym Owner or Admin')}
+ ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or create account','primary wide')}</section>
+ <section class="card settingGroup"><h2>Training & health</h2>
+ ${tile('uquiz','ListChecks','Training preferences',(state.place||'Gym')+' · '+p.experience)}
+ ${tile('pGoals','Target','Fitness & nutrition goals',state.goal+' sessions per week · '+number(state.cal)+' kcal daily')}
+ ${tile('pEdit','Scale','Body details & units',p.unit==='kg'?'Kilograms':'Pounds')}
+ ${tile('pHealth','HeartPulse','Apple Health',healthData()?nativeData?'HealthKit active':'Imported on this device':bridge()?'Connect HealthKit':'Import from iPhone')}</section></div>
+ <div class="settingStack"><section class="card settingGroup"><h2>App preferences</h2>
+ <label class="landingChoice">Open Gym Up on<select id="landingChoice">${Object.keys(pages).map(x=>`<option value="${x}" ${x===o.start?'selected':''}>${navTitles[x]}</option>`).join('')}</select></label>
+ ${toggleOption('motion','Motion effects','Animate charts and page transitions.')}</section>
+ <section class="card settingGroup"><h2>In-app notifications</h2>
+ ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
+ ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
+ <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Download full account JSON from PHP server':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
+ </div>`
+}
+
+function authModal(mode=authMode){
+ authMode=mode
+ const isLogin=mode==='login'
+ const demos=[
+  ['femi@gymup.ng','Femi Ogunleye','Member · Abeokuta'],
+  ['ada@gymup.ng','Ada Okafor','Coach & Seller'],
+  ['forge@gymup.ng','Forge Fitness','Gym Owner Desk'],
+  ['ops@gymup.ng','Pilot Ops','Admin & Moderation']
+ ]
+ dialog(isLogin?'Sign in to Gym Up':'Create your account',`
+  <div class="authTabs">
+   ${btn('utab:login','Sign in',isLogin?'picked':'')}
+   ${btn('utab:register','Create account',!isLogin?'picked':'')}
+  </div>
+  <form id="${isLogin?'u-login':'u-register'}">
+   ${!isLogin?input('Full name','displayName','','required minlength="2" maxlength="60" placeholder="e.g. Tobi Adeyemi"'):''}
+   ${input('Email address','email','','required type="email" autocomplete="email" placeholder="you@example.com"')}
+   ${input('Password','password','','required type="password" minlength="6" placeholder="Minimum 6 characters"')}
+   ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" checked required><span>I confirm I am 18+ and accept Gym Up’s Abeokuta pilot privacy notice (NDPA 2023).</span></label>`:''}
+   ${submit(isLogin?'Sign in':'Create account & start')}
+  </form>
+  ${hub.showDemoRoster!==false?`<div class="demoRoster">
+   <small class="caption">1-Click Abeokuta Pilot Demo Accounts</small>
+   <div class="demoGrid">
+    ${demos.map(([em,nm,rl])=>`<button type="button" class="demoCard" data-do="udemo:${em}"><b>${E(nm)}</b><small>${E(rl)}</small></button>`).join('')}
+   </div>
+  </div>`:''}`)
+}
+
+async function authSubmit(form,f){
+ task(async()=>{
+  const isLogin=form.id==='u-login'
+  const url=isLogin?'/api/auth/login':'/api/auth/register'
+  const payload=isLogin
+   ?{email:f.email,password:f.password}
+   :{email:f.email,password:f.password,displayName:f.displayName,isAdultConfirmed:!!f.adult}
+  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  const data=await res.json()
+  if(!res.ok)throw Error(data.error||'Authentication failed.')
+  closeModal()
+  location.hash='#Today'
+  location.reload()
+ })
+}
+
+function openDeskModal(){
+ const visits=hub.incomingVisits||[]
+ const mod=hub.moderation
+ dialog(hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk',`
+  ${note(hub.userRole==='OPERATOR'
+   ?'Operator controls for Abeokuta pilot: verify NAFDAC-held supplements, triage community reports, and confirm gym visit bookings.'
+   :'Manage incoming member visit bookings for your gym. Private member workouts and calorie logs remain strictly private.')}
+  <div class="deskSection">
+   <h3>Gym Visit Bookings (${visits.length})</h3>
+   ${visits.length?visits.map(v=>`<div class="item"><div class="symbol">${I('CalendarCheck')}</div><div class="grow"><b>${E(v.memberName)} → ${E(v.gymName)}</b><small>${pretty(v.day)} · Status: ${E(v.status)}${v.note?' · "'+E(v.note)+'"':''}</small></div><div class="deskActions">${v.status!=='CONFIRMED'?btn('uvconfirm:'+v.id,'Confirm','miniBtn orange'):'<span class="statusBadge">Confirmed</span>'}</div></div>`).join(''):empty('No pending visit requests yet.')}
+  </div>
+  ${mod?`
+   <div class="deskSection">
+    <h3>Regulated Listings Held in Review (${mod.reviewItems.length})</h3>
+    ${mod.reviewItems.length?mod.reviewItems.map(it=>`<div class="item"><div class="symbol">${I('Shield')}</div><div class="grow"><b>${E(it.title)}</b><small>${cash(it.price)} · ${E(it.category)} · Seller: ${E(member(it.owner).name)}</small></div><div class="deskActions">${btn('umod:'+it.id+'_Listed','Approve','miniBtn orange')}${btn('umod:'+it.id+'_Archived','Archive','miniBtn ghost')}</div></div>`).join(''):empty('No listings waiting for review.')}
+   </div>
+   <div class="deskSection">
+    <h3>Open Community Reports (${mod.reports.length})</h3>
+    ${mod.reports.length?mod.reports.map(r=>`<div class="item"><div class="symbol">${I('Flag')}</div><div class="grow"><b>${E(r.reason)}</b><small>${E(r.targetType)} · Reported by ${E(r.reporter)}</small></div><div class="deskActions">${btn('ureport:'+r.id+'_1','Hide content','miniBtn orange')}${btn('ureport:'+r.id+'_0','Dismiss','miniBtn ghost')}</div></div>`).join(''):empty('No open moderation reports.')}
+   </div>`:''}`)
+}
+
+function help(){
+ dialog('Help & privacy',`<div class="helpText"><h3>Where is my information?</h3>${note('In Guest mode, workouts, meals, goals and imported Apple Health data stay on this device. When signed in, your progress syncs privately to Gym Up’s PHP / Laravel database and is never exposed to gym staff or ad networks.')}
+ <h3>What does sign-in do?</h3>${note('Sign in unlocks cross-device backup, live gym visit bookings, community posts, follows, comments, Marketplace orders, and Seller studio.')}
+ <h3>How does Scan & Track Calories work?</h3>${note('Snap a meal photo, describe a Nigerian dish plate, scan a packaged barcode, or search 85+ local & international foods. Portion estimates are always reviewed by you before saving.')}
+ <h3>How do I change my plan?</h3>${note('Open Settings, then Training preferences to update your answers. Fitness and nutrition goals are editable targets, not a medical prescription.')}
+ <h3>How does Apple Health work?</h3>${note('Import a snapshot from Health on iPhone. Gym Up reads the last 90 days locally in your browser.')}</div>`)
+}
+
+function resetDevice(){
+ clearHealth();clearLocalShop()
+ localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
+ state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0
+ destination='';flowReturn='';draft=null;startSurvey()
+}
+
+function uiAction(a,id){
+ switch(a){
+ case 'umenu':menuSheet();break
+ case 'uhelp':help();break
+ case 'uauth':authModal('login');break
+ case 'utab':authModal(id);break
+ case 'udemo':
+  task(async()=>{
+   const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:id,demoSwitch:true})})
+   if(!res.ok)throw Error('Could not switch demo account.')
+   closeModal();location.hash='#Today';location.reload()
+  });break
+ case 'usignout':
+  task(async()=>{
+   await fetch('/api/auth/logout',{method:'POST'})
+   closeModal();location.hash='#SignIn';location.reload()
+  });break
+ case 'udesk':openDeskModal();break
+ case 'uvconfirm':
+  task(async()=>{await update({op:'confirm_visit',id,status:'CONFIRMED'});openDeskModal();toast('Visit confirmed')});break
+ case 'umod':{
+  const [itemId,st]=id.split('_')
+  task(async()=>{await update({op:'moderate_item',id:itemId,status:st});openDeskModal();render();toast('Listing '+st.toLowerCase())});break}
+ case 'ureport':{
+  const [repId,hideFlag]=id.split('_')
+  task(async()=>{await update({op:'resolve_report',id:repId,hide:hideFlag==='1'});openDeskModal();render();toast('Report resolved')});break}
+ case 'usignin':flowReturn=page;replaceRoute('SignIn');openScreen('SignIn');break
+ case 'ucontinue':if(state.onboarded)navigate(flowReturn||defaultScreen(),true);else startSurvey();break
+ case 'uquiz':flowReturn='Settings';startSurvey(true);break
+ case 'uback':
+  if(stage>0){stage--;saveSurvey();surveyContent()}
+  else if(state.onboarded){dropSurvey();navigate('Settings',true)}
+  else{replaceRoute('SignIn');openScreen('SignIn')}
+  break
+ case 'ucancel':dropSurvey();navigate('Settings',true);break
+ case 'uoption':draft[optionKey()]=choices()[Number(id)][0];saveSurvey();updateChoices();break
+ case 'uretry':location.reload();break
+ }
+}
+
+document.addEventListener('change',e=>{
+ const el=e.target
+ if(!el.dataset.pref&&el.id!=='landingChoice')return
+ const k=el.dataset.pref||'start'
+ state.options={...profileOptions(),[k]:k==='start'?el.value:el.checked}
+ applyOptions();save();headerView();toast('Preference saved')
+})
+
+function entryView(){
+ document.body.classList.add('entrance')
+ document.title='Gym Up — '+(page==='Setup'?'Set up your profile':'Sign in')
+ const welcome=page==='SignIn'
+ main.innerHTML=`<div class="entryLayout ${welcome?'welcome':'intake'}">
+ <div class="poster">${photo('welcome','runner')}<div class="posterTop">${logo()}${circle('uhelp','CircleHelp','Help & privacy')}</div>
+ <div class="posterCopy"><div>Show up<em>.</em></div><div>Level up<em>.</em></div></div></div>
+ <section class="entryRight"><div class="entryTop">${logo()}${btn('uhelp',I('CircleHelp',17)+'Help','text')}</div><div id="entryContent"></div>
+ <div class="entryFoot">${btn('uhelp',I('LockKeyhole',14)+'Privacy & help','text')}</div></section></div>`
+ if(welcome){
+  const auth=hub.signed
+   ?btn('ucontinue',state.onboarded?'Continue to Gym Up':'Set up my profile','primary authMain orange')
+   :btn('uauth',I('LogIn',20)+'Sign in or create account','primary authMain orange')
+  $('#entryContent').innerHTML=`<div class="welcomeBody"><div class="entryMark"><img src="mark.svg" alt=""></div><h1>${hub.signed?'Welcome back':'Welcome to Gym Up'}<em>.</em></h1>
+  <p>${hub.signed?'Signed in as '+E(hub.userName||hub.userEmail)+'. '+(state.onboarded?'Pick up where you left off.':'A few quick questions will shape your training week.'):'Track your training, scan meals and find your Abeokuta fitness community.'}</p>
+  ${offline?note('Shared features are offline. Continue as a guest or try again.'):''}
+  ${offline?btn('uretry','Try again','primary authMain'):auth}
+  ${hub.signed?signOut():`<div class="orLine">or</div>${btn('ucontinue',state.onboarded?'Resume guest profile':'Continue as guest','authMain alt')}
+  <small>Guest activity stays on this device · Sign in for cloud sync & Pilot roles.</small>`}</div>`
+ }else surveyContent()
+}
+
+const focuses=[['Build strength','Dumbbell'],['Build muscle','BicepsFlexed'],['Improve endurance','Activity'],['Stay consistent','CalendarCheck'],['Improve mobility','PersonStanding'],['General fitness','HeartPulse']]
+const levels=[['Getting started','Footprints','New to training or coming back after a break'],['Intermediate','ChartNoAxesColumn','I train regularly and know the basics'],['Advanced','Trophy','I follow a structured training program']]
+const venues=[['Gym','Building2','Weights, benches and machines'],['Home','House','Bodyweight exercises and simple equipment'],['Outdoors','Trees','Walking, running and open spaces']]
+const choices=()=>[focuses,levels,venues,Array.from({length:7},(_,i)=>[i+1])][stage]
+const optionKey=()=>['focus','experience','place','sessions'][stage]
+function recommendation(x){
+ if(x.focus==='Improve mobility')return 4
+ if(x.place==='Outdoors'||x.focus==='Improve endurance'&&x.place!=='Home')return 2
+ if(x.place==='Home'||x.experience==='Getting started')return 3
+ return x.focus==='Build muscle'?1:0
+}
+function saveSurvey(){
+ if(!state.onboarded)localStorage.setItem(deviceKey('setup'),JSON.stringify({stage,draft,destination}))
+}
+function dropSurvey(){draft=null;stage=0;localStorage.removeItem(deviceKey('setup'))}
+function startSurvey(revisit=false){
+ let cached=!revisit&&!state.onboarded?localRead('setup',null):null
+ stage=cached?.stage||0
+ const p=prefs()
+ draft=cached?.draft||{name:p.fullName||(hub.userName||(hub.me?member(hub.me).name:state.onboarded?privateName():'')),focus:p.fullName||state.onboarded?p.focus:'',experience:p.fullName||state.onboarded?p.experience:'',place:state.place||'',sessions:state.onboarded||p.fullName?Math.min(state.goal,7):3}
+ if(cached?.destination)destination=cached.destination
+ saveSurvey();replaceRoute('Setup');openScreen('Setup')
+}
+function surveyContent(){
+ const questions=['What’s your goal?','What’s your experience level?','Where do you train?','How often will you train?']
+ const hints=['Choose your main focus. You can change it anytime.','Choose the level that best describes you.','Pick the place you use most often.','Choose a realistic number of sessions per week.']
+ const selected=draft[optionKey()]
+ const workout=plans[recommendation(draft)]
+ $('#entryContent').innerHTML=`<div class="intakeBody">
+ <div class="between stepTitle">${goBack()}<span>Step ${stage+1} of 4</span>${state.onboarded?btn('ucancel','Cancel','text'):''}</div>
+ <div class="stepBars" aria-hidden="true">${[0,1,2,3].map(n=>`<i class="${n<=stage?'lit':''}"></i>`).join('')}</div>
+ <form id="intake" class="qStep" data-step="${stage}">
+ <h1>${questions[stage]}</h1><p>${hints[stage]}</p>
+ ${stage===0?input('First name or nickname','nickname',draft.name,'required maxlength="42" autocomplete="given-name" placeholder="What should we call you?"'):''}
+ <div class="answerSet step${stage}" role="group" aria-label="${questions[stage]}">${choices().map(([answer,icon,sub],i)=>`<button type="button" data-do="uoption:${i}" aria-pressed="${answer===selected}" class="choice">${icon?I(icon,21):''}<span>${answer}${sub?`<small>${sub}</small>`:''}</span>${sub?'<i></i>':''}</button>`).join('')}</div>
+ ${stage===3?`<div class="planPreview">${photo(workout[2])}<div><small>Your first suggestion</small><b>${workout[0]} ${workout[1]}</b><small>${workout[3]} min · ${workout[4]}</small></div></div>
+ <p class="reviewLine">${E(draft.focus)} · ${E(draft.place)} · <span id="daysSelected"></span></p>`:''}
+ <button type="submit" class="primary orange authMain">${stage===3?(state.onboarded?'Save preferences':'Start training'):'Continue'}</button>
+ </form></div>`
+ updateChoices()
+ if(matchMedia('(max-width: 760px)').matches)window.scrollTo(0,0)
+}
+function updateChoices(){
+ let active=draft[optionKey()]
+ document.querySelectorAll('.choice').forEach((el,i)=>el.setAttribute('aria-pressed',choices()[i][0]===active))
+ $('#intake [type=submit]').disabled=!active||!draft.name.trim()
+ if($('#daysSelected'))$('#daysSelected').textContent=draft.sessions+' session'+(draft.sessions===1?'':'s')+' per week'
+}
+document.addEventListener('input',e=>{
+ if(e.target.name!=='nickname')return
+ draft.name=e.target.value;updateChoices();saveSurvey()
+})
+function nextStep(){
+ if(!draft.name.trim()||!draft[optionKey()])return
+ if(stage<3){stage++;saveSurvey();surveyContent();return}
+ const again=!!state.onboarded
+ state.personal={...prefs(),fullName:draft.name.trim(),focus:draft.focus,experience:draft.experience}
+ state.place=draft.place;state.name=draft.name.trim().split(' ')[0];state.goal=draft.sessions;state.onboarded=true
+ slide=state.session?.plan??recommendation(draft)
+ save();dropSurvey()
+ const target=again?'Settings':destination||'Today'
+ destination='';flowReturn=''
+ history.replaceState(null,'',location.pathname+'#'+target);route();toast(again?'Preferences saved':'Your dashboard is ready')
+}
+launch()

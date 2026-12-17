@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  --gymup-ink: #0f262e;
+  --gymup-teal: #0f8b7e;
+  --gymup-teal-light: #e6f6f4;
+  --gymup-bg: #f4f7f7;
+  --gymup-surface: #ffffff;
+  --gymup-border: #dde6e8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--gymup-bg);
+  color: var(--gymup-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom subtle scrollbars for mobile/desktop */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5d4d7;
+  border-radius: 9999px;
+}
