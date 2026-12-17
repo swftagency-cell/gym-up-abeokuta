@@ -10,7 +10,13 @@ server {
     gzip on;
     gzip_types text/plain text/css application/json application/javascript image/svg+xml;
 
-    # Cache static fonts, images, and TF.js model shards aggressively
+    # Serve the compiled Gym Up SPA shell directly at /
+    location = / {
+        add_header Cache-Control "no-cache";
+        try_files /spa.html /index.php?$query_string;
+    }
+
+    # Cache static fonts, images, and TF.js model shards
     location ~* \.(woff2|webp|svg|bin)$ {
         expires 30d;
         add_header Cache-Control "public, immutable";
