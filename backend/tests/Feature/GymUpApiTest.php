@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Support\SessionToken;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class GymUpApiTest extends TestCase
@@ -260,5 +262,75 @@ class GymUpApiTest extends TestCase
             'id' => 'whey',
             'status' => 'Listed',
         ])->assertOk();
+    }
+
+    public function test_vertex_ai_express_gemini_scanner_sends_valid_payload_and_works_in_guest_mode(): void
+    {
+        config([
+            'gymup.demo_fallback' => false,
+            'gymup.gemini_api_key' => 'AQ.test-vertex-express-key',
+            'gymup.gemini_model' => 'gemini-2.5-flash',
+        ]);
+
+        Http::fake([
+            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'role' => 'model',
+                        'parts' => [[
+                            'text' => json_encode([
+                                'detectedSummary' => 'Smoky party jollof rice with grilled chicken thigh and fried plantain.',
+                                'confidence' => 'HIGH',
+                                'items' => [
+                                    [
+                                        'name' => 'Jollof Rice (Party Style)',
+                                        'quantity' => 1.5,
+                                        'unitLabel' => '1 cooking spoon (~150g)',
+                                        'caloriesKcal' => 240,
+                                        'proteinG' => 5.0,
+                                        'carbsG' => 42.0,
+                                        'fatG' => 6.5,
+                                    ],
+                                    [
+                                        'name' => 'Grilled Chicken Thigh',
+                                        'quantity' => 1,
+                                        'unitLabel' => '1 piece (~130g)',
+                                        'caloriesKcal' => 250,
+                                        'proteinG' => 29.0,
+                                        'carbsG' => 0.0,
+                                        'fatG' => 14.0,
+                                    ],
+                                ],
+                            ]),
+                        ]],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $this->getJson('/api/health')
+            ->assertOk()
+            ->assertJsonPath('geminiConfigured', true);
+
+        // Guest scan (no session cookie, demo_fallback=false) must succeed with GEMINI_LIVE
+        $scan = $this->postJson('/api/nutrition/scan-photo', [
+            'imageBase64' => 'data:image/jpeg;base64,'.base64_encode('fake-jpeg-bytes'),
+            'mimeType' => 'image/jpeg',
+            'mealHint' => 'jollof and chicken',
+        ])->assertOk()->json();
+
+        $this->assertSame('GEMINI_LIVE', $scan['mode']);
+        $this->assertSame('HIGH', $scan['confidence']);
+        $this->assertCount(2, $scan['items']);
+        $this->assertSame('Jollof Rice (Party Style)', $scan['items'][0]['name']);
+
+        Http::assertSent(function (HttpClientRequest $request) {
+            $body = $request->data();
+
+            return str_starts_with($request->url(), 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent')
+                && ($body['contents'][0]['role'] ?? null) === 'user'
+                && isset($body['contents'][0]['parts'][1]['inlineData']['mimeType'])
+                && $body['contents'][0]['parts'][1]['inlineData']['data'] === base64_encode('fake-jpeg-bytes');
+        });
     }
 }

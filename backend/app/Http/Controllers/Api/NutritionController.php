@@ -48,11 +48,7 @@ class NutritionController extends Controller
             ], 503);
         }
 
-        $user = CurrentUser::resolve($request);
-        if (! $user) {
-            return response()->json(['error' => 'Unauthorized'], 401);
-        }
-
+        // Allow both signed-in members and Guest visitors trying Scan Food on the home screen
         $validated = $request->validate([
             'imageBase64' => ['nullable', 'string', 'max:6500000'],
             'mimeType' => ['nullable', 'string', 'max:50'],

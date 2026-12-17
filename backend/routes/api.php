@@ -20,6 +20,7 @@ Route::get('/health', fn () => response()->json([
     'framework' => 'Laravel '.app()->version(),
     'php' => PHP_VERSION,
     'timezone' => 'Africa/Lagos',
+    'geminiConfigured' => trim((string) config('gymup.gemini_api_key', '')) !== '',
 ]));
 
 // ChatGPT UI Hub, Marketplace, Community, Pictures & Personal State Sync
@@ -44,7 +45,7 @@ Route::delete('/workouts/{id}', [WorkoutController::class, 'destroy']);
 
 // Scan & Track My Calories (AI Photo + Barcode + Nigerian Food Library + Private Logs)
 Route::get('/nutrition/foods', [NutritionController::class, 'foods']);
-Route::post('/nutrition/scan-photo', [NutritionController::class, 'scanPhoto']);
+Route::post('/nutrition/scan-photo', [NutritionController::class, 'scanPhoto'])->middleware('throttle:30,1');
 Route::get('/nutrition/scan-barcode', [NutritionController::class, 'scanBarcode']);
 Route::get('/nutrition/meals', [NutritionController::class, 'indexMeals']);
 Route::post('/nutrition/meals', [NutritionController::class, 'storeMeal']);
