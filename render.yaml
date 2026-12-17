@@ -1,11 +1,6 @@
-# Render Blueprint — deploys Gym Up (PHP 8.3 / Laravel 12 + Nginx + Free PostgreSQL)
-# Works on Render's Free tier out of the box, or upgrade `plan` to `starter` ($7/mo) for zero cold-starts.
-
-databases:
-  - name: gym-up-db
-    plan: free
-    databaseName: gymup
-    user: gymup
+# Render Blueprint — deploys Gym Up (PHP 8.3 / Laravel 12 + Nginx + SQLite out of the box)
+# Uses built-in SQLite on Render's Free tier so it does not consume a free Postgres slot.
+# (To attach external Neon/Supabase/Render Postgres anytime, set DATABASE_URL in Environment.)
 
 services:
   - type: web
@@ -32,10 +27,10 @@ services:
         value: "true"
       - key: GYMUP_DEMO_FALLBACK
         value: "false"
-      - key: DATABASE_URL
-        fromDatabase:
-          name: gym-up-db
-          property: connectionString
+      - key: DB_CONNECTION
+        value: "sqlite"
+      - key: DB_DATABASE
+        value: "/var/www/html/database/database.sqlite"
       - key: FEATURE_AI_MEAL_SCAN
         value: "true"
       - key: FEATURE_REWARDS
