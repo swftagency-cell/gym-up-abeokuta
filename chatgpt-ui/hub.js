@@ -28,12 +28,12 @@ function clearLocalShop(){localShop=freshShop();persist()}
 let hub={members:[],posts:[],items:[],comments:[],orders:[],links:[],messages:[],hidden:[],gyms:[],foods:[]},loaded=false,offline=false,category='All',term='',orderBy='Featured',feed='For you',savedOnly=false,studio=false,working=false
 
 // Use real PHP database entities whenever online; fall back to offline fixtures only if disconnected
-const members=()=>!offline&&hub.members?.length?hub.members:demos
+const members=()=>!offline&&Array.isArray(hub.members)?hub.members:demos
 const member=id=>members().find(x=>x.id===id)||demos.find(x=>x.id===id)||{id,name:'Gym Up member',role:'Member'}
-const items=()=>!offline&&hub.items?.length?hub.items:products
+const items=()=>!offline&&Array.isArray(hub.items)?hub.items:products
 const item=id=>items().find(x=>x.id===id)
 const allOrders=()=>[...(hub.orders||[]),...localShop.orders],order=id=>allOrders().find(x=>x.id===id)
-const posts=()=>!offline&&hub.posts?.length?hub.posts:examples
+const posts=()=>!offline&&Array.isArray(hub.posts)?hub.posts:examples
 const post=id=>posts().find(x=>x.id===id)
 const links=()=>[...(hub.links||[]),...localShop.links]
 const linked=(kind,id)=>links().some(l=>l.kind===kind&&l.target===id&&(l.owner==='local'||own(l.owner)))
@@ -94,13 +94,13 @@ const warning=()=>offline?`<div class="issue">Offline · Showing examples and lo
 function marketplace(){
  if(studio)return selling()
  return head(I('Store',16)+'Gym Up shop','Marketplace',btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Plus',18)+'Sell on Gym Up','primary tool'))+warning()+`<section class="shelf">
- <div class="campaign">${photo('adaPlan')}<div><div class="tag">${I('Zap',16,true)} Creator spotlight</div><h2>Strong Foundations</h2><p>4 weeks with Ada Okafor · Beginner</p>${btn('xitem:foundation','Preview plan','primary orange')}</div></div>
+ ${item('foundation')?.status==='Listed'?`<div class="campaign">${photo('adaPlan')}<div><div class="tag">${I('Zap',16,true)} Creator spotlight</div><h2>Strong Foundations</h2><p>4 weeks with Ada Okafor · Beginner</p>${btn('xitem:foundation','Preview plan','primary orange')}</div></div>`:''}
  <div class="tools"><div class="tabs">${['All',...categories].map(c=>btn('xcategory:'+c,c,c===category?'picked':'')).join('')}</div><div class="searchTools"><label class="search">${I('Search',17)}<input type="search" placeholder="Search shop" aria-label="Search shop" id="shopSearch" value="${E(term)}"></label>${btn('xsaveOnly',I('Bookmark',18,savedOnly),'round '+(savedOnly?'accent':''),'Saved items')}${refresh()}</div></div>
  <div class="between shelfTitle"><h2 id="collection"></h2><select id="sort" aria-label="Sort products">${['Featured','Price low to high','Price high to low'].map(x=>`<option ${x===orderBy?'selected':''}>${x}</option>`).join('')}</select></div>
  <div id="goods" class="goods">${collection()}</div></section>`
 }
 function collection(){
- let rows=items().filter(x=>(x.status==='Listed'||x.status==='Review'||x.demo)&&!hidden(x.id)&&!linked('mute',x.owner)&&(!savedOnly||localShop.saved.includes(x.id))&&(category==='All'||x.category===category)&&[x.title,x.category,member(x.owner).name,x.description].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
+ let rows=items().filter(x=>(x.status==='Listed'||(x.status==='Review'&&own(x.owner))||x.demo)&&!hidden(x.id)&&!linked('mute',x.owner)&&(!savedOnly||localShop.saved.includes(x.id))&&(category==='All'||x.category===category)&&[x.title,x.category,member(x.owner).name,x.description].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
  if(orderBy!=='Featured')rows.sort((a,b)=>(a.price-b.price)*(orderBy==='Price low to high'?1:-1))
  return rows.map(productCard).join('')||`<div class="blank">${I('ShoppingBag',30)}<h3>${savedOnly?'No saved matches':'No matches'}</h3>${btn('xclear','Show all products','pill')}</div>`
 }
@@ -122,11 +122,12 @@ function detail(x){
  ${x.status==='Listed'?btn('xcopy:listing/'+x.id,I('Share2',15)+'Share listing','wide text'):''}${!mine&&!x.demo?btn('xflag:'+x.id,'Report listing','text wide'):''}`)
 }
 function checkout(x){
+ if(!x.demo&&hub.requiresCheckout&&!hub.testCheckout){toast('Test checkout is not connected yet.');return}
  if(!x.demo&&!requireMember())return
  dialog(x.demo?'Sample checkout':'Review order',`<form id="xcheckout" data-id="${x.id}"><div class="orderRow">${visual(x)}<div><b>${E(x.title)}</b><small>${E(member(x.owner).name)}</small></div></div>
  ${x.category==='Plans'?'':input('Quantity','qty',1,'required type="number" min="1" max="'+Math.min(99,x.stock||1)+'"')}
  ${note(E(x.terms))}<div class="between subtotal"><b>Total</b><strong id="amount">${cash(x.price)}</strong></div>
- ${note(x.demo?'Offline sample order on this device.':'Order is recorded on Gym Up’s PHP ledger. Coordinate payment & fulfillment in the private buyer–seller thread; training plans unlock immediately upon seller release.')}
+ ${note(x.demo?'Offline sample order on this device.':'The seller accepts your order first. Paystack test mode uses simulated payments only.')}
  ${submit(x.demo?'Complete sample order':'Send order request')}</form>`)
 }
 
@@ -143,9 +144,12 @@ function readPlan(o){
 function orderDetails(o){
  if(!o)return
  let seller=own(o.seller),physical=o.category!=='Plans',choices=o.status==='Requested'?(seller?['Accepted','Declined']:['Cancelled']):o.status==='Accepted'?(seller?[physical?'Ready':'Released','Cancelled']:['Cancelled']):o.status==='Ready'&&!seller?['Collected']:[]
- const info={Requested:'Waiting for the seller to confirm availability.',Accepted:'Arrange payment directly with the seller in the thread below.',Ready:'The seller has marked this ready for pickup.',Released:'Your plan is unlocked and available in Workouts.',Collected:'Collection confirmed.',Cancelled:'This order was cancelled.',Declined:'The seller declined this request.'}
+ const testing=!o.demo&&(hub.requiresCheckout||hub.testCheckout||o.checkoutStarted)
+ if(testing&&o.status==='Accepted')choices=o.testPaid?(seller&&physical?['Ready']:[]):['Cancelled']
+ const payButton=testing&&hub.testCheckout&&!seller&&!o.testPaid&&o.status==='Accepted'?btn('xpay:'+o.id,'Paystack test · '+cash(o.price*o.qty),'primary orange wide')+(o.checkoutStarted?btn('xverify:'+o.id,'Check test payment','text wide'):''):''
+ const info={Requested:'Waiting for the seller to confirm availability.',Accepted:testing?(o.testPaid?'Test payment verified. Waiting for pickup preparation.':'Test checkout only. No money will move.'):'Waiting for payment arrangements.',Ready:'The seller has marked this ready for pickup.',Released:'Your plan is unlocked and available in Workouts.',Collected:'Collection confirmed.',Cancelled:'This order was cancelled.',Declined:'The seller declined this request.'}
  dialog(o.demo?'Sample order':'Order details',`<div class="statusline">${I('PackageCheck')} ${o.status}${o.paymentRef?' · '+E(o.paymentRef):''}</div><h3>${E(o.title)} · ${cash(o.price*o.qty)}</h3>${person(seller?o.buyer:o.seller,seller?'Buyer':'Seller')}${note(o.qty+' × '+cash(o.price)+' · '+E(o.terms))}${note(o.demo?'Example order on this device. No charge or collection.':info[o.status])}
- ${o.status==='Released'&&o.content?btn('xread:'+o.id,'Open training plan','primary wide orange'):''}
+ ${payButton}${o.testPaid?note('Paid in test mode · No funds transferred'):''}${o.status==='Released'&&o.content?btn('xread:'+o.id,'Open training plan','primary wide orange'):''}
  ${choices.map((c,i)=>btn('xstatus:'+o.id+'_'+c,({Accepted:'Accept request',Declined:'Decline',Cancelled:'Cancel order',Ready:'Mark ready for pickup',Collected:'Confirm collection',Released:'Release plan to buyer'})[c],i||c==='Cancelled'?'text wide':'primary wide')).join('')}
  ${o.demo?btn('xorders','All orders','text wide'):`<div class="between"><h3>Order messages</h3>${circle('xreloadOrder:'+o.id,'RefreshCw','Refresh order')}</div>${(hub.messages||[]).filter(m=>m.order_id===o.id).map(m=>`<div class="reply"><b>${own(m.owner)?'You':E(member(m.owner).name)}</b> ${E(m.body)}</div>`).join('')}
  <form id="xmessage" data-id="${o.id}">${input('Private to buyer and seller','body','','required maxlength="500" placeholder="Ask about this order…"')}${submit('Send message')}</form>`}`)
@@ -271,6 +275,12 @@ function hubAction(a,id){task(async()=>{
   const form=$('#xitem');if(!form.reportValidity())return
   await saveDraft(form);finishHub('Draft saved');break}
  case 'xorders':await sync();render();dialog('Orders',`<h3>Purchases</h3>${purchases().map(orderRow).join('')||empty('No purchases yet.')}<h3>Sales</h3>${sales().map(orderRow).join('')||empty('No requests yet.')}${btn('xstudio','Seller studio','primary wide')}`);break
+ case 'xpay':case 'xverify':{
+  const r=await fetch('/api/checkout/'+encodeURIComponent(id)+(a==='xverify'?'/verify':''),{method:'POST',headers:{Accept:'application/json','X-Gym-Profile':scope}})
+  if(!r.ok){orderDetails(o);throw Error(a==='xpay'?'Could not open test checkout. Try again.':'Payment not confirmed. Check again after checkout.')}
+  if(a==='xpay'){location.assign((await r.json()).url);return}
+  await sync();render();orderDetails(order(id));toast('Test payment verified');break
+ }
  case 'xorder':orderDetails(o);break
  case 'xreloadOrder':await sync();orderDetails(order(id));break
  case 'xread':readPlan(o);break

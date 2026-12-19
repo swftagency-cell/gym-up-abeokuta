@@ -5,17 +5,15 @@ return [
     'session_cookie' => 'gymup_session',
     'session_days' => 14,
 
-    // Keep demo fallback for legacy standalone API tests; /api/feed uses explicit cookie detection
-    // so Guest mode and Signed-in mode in the ChatGPT UI both work naturally.
-    'demo_fallback' => (bool) env('GYMUP_DEMO_FALLBACK', true),
-    'show_demo_roster' => (bool) env('GYMUP_SHOW_DEMO_ROSTER', true),
-    'demo_email' => 'femi@gymup.ng',
+    'show_demo_roster' => env('APP_ENV') === 'local' && (bool) env('GYMUP_SHOW_DEMO_ROSTER', false),
+    'recovery' => (bool) env('GYMUP_MAIL_READY', false) && !in_array(env('MAIL_MAILER','log'), ['log','array']),
     'demo_accounts' => [
         'femi@gymup.ng',
         'ada@gymup.ng',
         'wale@gymup.ng',
         'forge@gymup.ng',
         'staff@olumostrength.ng',
+        'coach.seyi@gymup.ng',
         'coach.kemi@gymup.ng',
         'ops@gymup.ng',
     ],
@@ -30,6 +28,7 @@ return [
         'creatorCommerce' => (bool) env('FEATURE_CREATOR_COMMERCE', true),
     ],
 
+    'require_test_checkout' => (bool) env('GYMUP_REQUIRE_TEST_CHECKOUT', true),
     'paystack' => [
         'secret_key' => env('PAYSTACK_SECRET_KEY', ''),
         'webhook_secret' => env('PAYSTACK_WEBHOOK_SECRET', ''),

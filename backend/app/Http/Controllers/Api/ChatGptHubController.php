@@ -15,14 +15,12 @@ use App\Models\HubMessage;
 use App\Models\HubOrder;
 use App\Models\HubPicture;
 use App\Models\HubPost;
-use App\Models\MealLog;
 use App\Models\ModerationReport;
 use App\Models\User;
-use App\Models\UserAppState;
 use App\Models\VisitRequest;
-use App\Models\WorkoutSession;
 use App\Support\Audit;
 use App\Support\CurrentUser;
+use App\Support\MemberProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -68,7 +66,12 @@ class ChatGptHubController extends Controller
                 'created' => $p->created_at?->getTimestampMs() ?? (time() * 1000),
             ])->values()->all();
 
-        $items = HubItem::orderBy('created_at')
+        $items = HubItem::when($user?->role !== 'OPERATOR', function ($query) use ($meId) {
+            $query->where('status', 'Listed');
+            if ($meId) {
+                $query->orWhere('owner', $meId);
+            }
+        })->orderBy('created_at')
             ->get()
             ->map(function (HubItem $item) use ($meId, $user) {
                 $isOwner = $meId && $item->owner === $meId;
@@ -141,6 +144,8 @@ class ChatGptHubController extends Controller
                     'terms' => $o->terms,
                     'content' => $canReadPlan ? $o->content : null,
                     'status' => $o->status,
+                    'testPaid' => (bool) $o->test_paid_at,
+                    'checkoutStarted' => (bool) $o->checkout_ref,
                     'paymentRef' => $o->payment_ref,
                     'created' => $o->created_at?->getTimestampMs() ?? (time() * 1000),
                 ];
@@ -230,8 +235,7 @@ class ChatGptHubController extends Controller
         $moderation = null;
 
         if ($user) {
-            $appState = UserAppState::where('user_id', $user->id)->first();
-            $savedState = $appState?->state_json;
+            $savedState = MemberProgress::read($user);
 
             $myVisits = VisitRequest::with('gym:id,name,slug,area')
                 ->where('user_id', $user->id)
@@ -252,8 +256,8 @@ class ChatGptHubController extends Controller
                 $vQuery = VisitRequest::with(['user:id,display_name,email', 'gym:id,name,area'])
                     ->orderByDesc('created_at')
                     ->limit(30);
-                if ($user->role === 'GYM_STAFF' && $user->staff_gym_id) {
-                    $vQuery->where('gym_id', $user->staff_gym_id);
+                if ($user->role === 'GYM_STAFF') {
+                    $vQuery->where('gym_id', $user->staff_gym_id ?? '');
                 }
                 $incomingVisits = $vQuery->get()->map(fn (VisitRequest $v) => [
                     'id' => $v->id,
@@ -283,7 +287,7 @@ class ChatGptHubController extends Controller
             }
         }
 
-        $showDemoRoster = (bool) config('gymup.show_demo_roster', true);
+        $showDemoRoster = (bool) config('gymup.show_demo_roster', false);
         $demoAccounts = $showDemoRoster
             ? User::whereIn('email', ['femi@gymup.ng', 'ada@gymup.ng', 'forge@gymup.ng', 'ops@gymup.ng'])
                 ->get(['email', 'display_name', 'role'])
@@ -298,6 +302,9 @@ class ChatGptHubController extends Controller
             'backend' => 'laravel-php',
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
+            'requiresCheckout' => config('gymup.require_test_checkout'),
+            'testCheckout' => TestCheckoutController::enabled(),
+            'recoveryAvailable' => config('gymup.recovery'),
             'showDemoRoster' => $showDemoRoster,
             'me' => $meId,
             'userName' => $user?->display_name,
@@ -315,7 +322,7 @@ class ChatGptHubController extends Controller
             'foods' => $extraFoods,
             'challengeStats' => [
                 'id' => $challenge?->id,
-                'enrolledCount' => max(15, $enrolledCount + 14),
+                'enrolledCount' => $enrolledCount,
             ],
             'savedState' => $savedState,
             'myVisits' => $myVisits,
@@ -363,28 +370,13 @@ class ChatGptHubController extends Controller
             return response()->json(['ok' => true, 'id' => $member->id]);
         }
 
-        // 2. Sync personal state (workouts, scanned meals, goals, body weight, setup) across devices
         if ($op === 'sync_state') {
-            $stateData = $request->input('state');
-            if (! is_array($stateData)) {
-                return response()->json(['error' => 'Invalid state payload.'], 400);
-            }
+            return response()->json(['error' => 'Please refresh Gym Up to update the app.'], 409);
+        }
 
-            UserAppState::updateOrCreate(
-                ['user_id' => $user->id],
-                ['state_json' => $stateData]
-            );
-
-            if (isset($stateData['cal']) && is_numeric($stateData['cal'])) {
-                $user->daily_calorie_goal = (int) $stateData['cal'];
-            }
-            if (isset($stateData['goal']) && is_numeric($stateData['goal'])) {
-                $user->weekly_session_goal = max(1, min(30, (int) $stateData['goal']));
-            }
-            if (! empty($stateData['personal']['focus'])) {
-                $user->primary_goal = (string) $stateData['personal']['focus'];
-            }
-            $user->save();
+        if ($op === 'preferences') {
+            $stateData = $request->validate(['changes' => 'required|array'])['changes'];
+            MemberProgress::patch($user, $stateData);
 
             // Keep 4-Week Consistency Challenge enrollment synced
             if (! empty($stateData['joined'])) {
@@ -405,7 +397,7 @@ class ChatGptHubController extends Controller
             $validated = $request->validate([
                 'gymId' => ['nullable', 'string'],
                 'gymName' => ['nullable', 'string'],
-                'day' => ['required', 'string', 'min:8', 'max:20'],
+                'day' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now('Africa/Lagos')->toDateString()],
                 'note' => ['nullable', 'string', 'max:300'],
             ]);
 
@@ -413,9 +405,6 @@ class ChatGptHubController extends Controller
                 ? Gym::find($validated['gymId'])
                 : Gym::where('name', 'like', '%'.($validated['gymName'] ?? '').'%')->first();
 
-            if (! $gym) {
-                $gym = Gym::first();
-            }
             if (! $gym || $gym->is_closed) {
                 return response()->json(['error' => 'This gym is currently unavailable for visit bookings.'], 400);
             }
@@ -449,6 +438,9 @@ class ChatGptHubController extends Controller
                 return response()->json(['error' => 'Gym owner or operator permission required.'], 403);
             }
             $visit = VisitRequest::findOrFail((string) $request->input('id'));
+            if ($user->role === 'GYM_STAFF' && (! $user->staff_gym_id || $user->staff_gym_id !== $visit->gym_id)) {
+                return response()->json(['error' => 'Visit not found for your gym.'], 404);
+            }
             $status = in_array($request->input('status'), ['CONFIRMED', 'VISITED', 'CANCELLED'], true)
                 ? $request->input('status')
                 : 'CONFIRMED';
@@ -660,6 +652,9 @@ class ChatGptHubController extends Controller
 
             $order = DB::transaction(function () use ($validated, $qty, $myMember, $user) {
                 $listing = HubItem::lockForUpdate()->findOrFail($validated['id']);
+                if (config('gymup.require_test_checkout') && ! TestCheckoutController::enabled()) {
+                    abort(503, 'Test checkout is not connected yet.');
+                }
                 if ($listing->status !== 'Listed') {
                     abort(400, 'This listing is not currently available for ordering.');
                 }
@@ -705,35 +700,52 @@ class ChatGptHubController extends Controller
                 'status' => ['required', Rule::in(['Accepted', 'Declined', 'Cancelled', 'Ready', 'Released', 'Collected'])],
             ]);
 
-            $order = HubOrder::findOrFail($validated['id']);
-            $isSeller = $order->seller === $myMember->id;
-            $isBuyer = $order->buyer === $myMember->id;
+            return DB::transaction(function () use ($validated, $myMember, $user) {
+                $order = HubOrder::lockForUpdate()->findOrFail($validated['id']);
+                $isSeller = $order->seller === $myMember->id;
+                $isBuyer = $order->buyer === $myMember->id;
 
-            if (! $isSeller && ! $isBuyer) {
-                return response()->json(['error' => 'Forbidden'], 403);
-            }
-
-            $next = $validated['status'];
-            // Enforce buyer vs seller transition permissions
-            if (in_array($next, ['Accepted', 'Declined', 'Ready', 'Released'], true) && ! $isSeller) {
-                return response()->json(['error' => 'Only the seller can perform this status update.'], 403);
-            }
-            if ($next === 'Collected' && ! $isBuyer) {
-                return response()->json(['error' => 'Only the buyer can confirm collection.'], 403);
-            }
-
-            // Restore reserved stock on cancellation/decline of physical goods
-            if (in_array($next, ['Cancelled', 'Declined'], true) && ! in_array($order->status, ['Cancelled', 'Declined'], true)) {
-                $listing = HubItem::find($order->listing_id);
-                if ($listing && $listing->category !== 'Plans' && $listing->stock !== null) {
-                    $listing->increment('stock', $order->qty);
+                if (! $isSeller && ! $isBuyer) {
+                    return response()->json(['error' => 'Forbidden'], 403);
                 }
-            }
 
-            $order->update(['status' => $next]);
-            Audit::log($user->id, 'ORDER_STATUS_UPDATED', 'HUB_ORDER', $order->id, ['status' => $next]);
+                $next = $validated['status'];
+                // Enforce buyer vs seller transition permissions
+                if (in_array($next, ['Accepted', 'Declined', 'Ready', 'Released'], true) && ! $isSeller) {
+                    return response()->json(['error' => 'Only the seller can perform this status update.'], 403);
+                }
+                if ($next === 'Collected' && ! $isBuyer) {
+                    return response()->json(['error' => 'Only the buyer can confirm collection.'], 403);
+                }
 
-            return response()->json(['ok' => true, 'id' => $order->id]);
+                if (config('gymup.require_test_checkout') || TestCheckoutController::enabled() || $order->checkout_ref) {
+                    if ($next === 'Released' || ($next === 'Ready' && ! $order->test_paid_at) || ($next === 'Cancelled' && $order->test_paid_at)) {
+                        return response()->json(['error' => 'This action requires a matching test payment status.'], 409);
+                    }
+                }
+                $allowed = match ($order->status) {
+                    'Requested' => $isSeller ? ['Accepted', 'Declined'] : ['Cancelled'],
+                    'Accepted' => $isSeller ? [$order->category === 'Plans' ? 'Released' : 'Ready', 'Cancelled'] : ['Cancelled'],
+                    'Ready' => $isBuyer ? ['Collected'] : [],
+                    default => [],
+                };
+                if (! in_array($next, $allowed, true)) {
+                    return response()->json(['error' => 'Order changed. Refresh to see its current status.'], 409);
+                }
+
+                // Restore reserved stock on cancellation/decline of physical goods
+                if (in_array($next, ['Cancelled', 'Declined'], true) && ! in_array($order->status, ['Cancelled', 'Declined'], true)) {
+                    $listing = HubItem::find($order->listing_id);
+                    if ($listing && $listing->category !== 'Plans' && $listing->stock !== null) {
+                        $listing->increment('stock', $order->qty);
+                    }
+                }
+
+                $order->update(['status' => $next]);
+                Audit::log($user->id, 'ORDER_STATUS_UPDATED', 'HUB_ORDER', $order->id, ['status' => $next]);
+
+                return response()->json(['ok' => true, 'id' => $order->id]);
+            });
         }
 
         if ($op === 'message') {

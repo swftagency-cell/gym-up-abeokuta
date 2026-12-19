@@ -14,3 +14,8 @@ backend/storage/framework/sessions/*
 backend/storage/framework/views/*.php
 .git
 .env*
+
+backend/.env.*
+!backend/.env.example
+backend/database/*.sqlite*
+backend/bootstrap/cache/*.php

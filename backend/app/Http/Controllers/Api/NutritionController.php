@@ -10,6 +10,7 @@ use App\Services\NutritionScanner;
 use App\Support\Camel;
 use App\Support\CurrentUser;
 use App\Support\Lagos;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -118,6 +119,8 @@ class NutritionController extends Controller
         }
 
         $validated = $request->validate([
+            'clientIdempotencyKey' => ['nullable', 'string', 'max:120'],
+            'day' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now(Lagos::TZ)->toDateString()],
             'mealType' => ['required', Rule::in(['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'])],
             'source' => ['required', Rule::in(['AI_PHOTO', 'BARCODE', 'LOCAL_LIBRARY', 'MANUAL'])],
             'aiConfidence' => ['nullable', 'string', 'max:30'],
@@ -161,13 +164,19 @@ class NutritionController extends Controller
         $totalCarbs = round(array_sum(array_column($computedItems, 'carbs_g')), 1);
         $totalFat = round(array_sum(array_column($computedItems, 'fat_g')), 1);
 
-        $today = Lagos::dayBounds();
+        $key = $validated['clientIdempotencyKey'] ?? null;
+        if ($key && ($prior = $user->mealLogs()->withTrashed()->where('client_idempotency_key', $key)->first())) {
+            return response()->json(['mealLog' => ['id' => $prior->id], 'deduplicated' => true, 'xpAwarded' => 0]);
+        }
+        $logged = ! empty($validated['day']) ? CarbonImmutable::parse($validated['day'].' 12:00:00', Lagos::TZ)->utc() : now();
+        $today = Lagos::dayBounds($logged);
 
-        $result = DB::transaction(function () use ($user, $validated, $computedItems, $totalCalories, $totalProtein, $totalCarbs, $totalFat, $today) {
+        $result = DB::transaction(function () use ($user, $validated, $computedItems, $totalCalories, $totalProtein, $totalCarbs, $totalFat, $today, $logged, $key) {
             $meal = MealLog::create([
                 'user_id' => $user->id,
                 'meal_type' => $validated['mealType'],
-                'logged_at' => now(),
+                'logged_at' => $logged,
+                'client_idempotency_key' => $key,
                 'source' => $validated['source'],
                 'total_calories_kcal' => $totalCalories,
                 'total_protein_g' => $totalProtein,

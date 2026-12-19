@@ -15,6 +15,7 @@ const sampleBarcodes=[
  ['5449000000996','Coca-Cola 500ml'],
  ['5010029000016','Rolled Oats']
 ]
+let cloudPhoto=false,plateHint=''
 let camera=null,modelPromise,scanId=0,lastAiPlate=null,barcodeTimer=null
 
 function mergeBackendFoods(list){
@@ -58,28 +59,7 @@ function histogram(rgb){
 }
 
 function syncMealToBackend(meal,source='LOCAL_LIBRARY'){
- if(typeof hub==='undefined'||!hub.signed)return
- const slotMap={Breakfast:'BREAKFAST',Lunch:'LUNCH',Dinner:'DINNER',Snack:'SNACK'}
- fetch('/api/nutrition/meals',{
-  method:'POST',
-  headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({
-   mealType:slotMap[meal.slot]||'LUNCH',
-   source,
-   userConfirmed:true,
-   items:[{
-    name:meal.name,
-    quantity:1,
-    unitLabel:meal.grams?meal.grams+' g':'1 serving',
-    caloriesKcal:meal.kcal,
-    proteinG:meal.p||0,
-    carbsG:meal.c||0,
-    fatG:meal.f||0
-   }]
-  })
- }).then(r=>r.ok?r.json():null).then(d=>{
-  if(d?.mealLog?.id){meal.serverId=d.mealLog.id;save(true)}
- }).catch(()=>{})
+ saveEntry('meals',meal,source)
 }
 
 function scanAction(a,arg){
@@ -129,18 +109,20 @@ function scanAction(a,arg){
  }
  if(a==='sample'){const img=$('.scanFrame img');if(img?.naturalWidth)analyze(img);return}
  if(a==='scan'){
+  lastAiPlate=null;cloudPhoto=false;plateHint=''
   stopCamera()
   dialog('Scan food',`<div class="scanFrame">${photo('meal')}</div>
-  ${note('Snap a meal photo, describe a multi-dish Nigerian plate, or scan a barcode. Review portion estimates before logging.')}
+  ${note('Choose a photo or scan a barcode. Check portions before logging.')}
+  <label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use AI for this photo<small>Send a cropped photo and optional hint to Gym Up and Google Gemini. Leave off to scan on this device.</small></span></label>
   <div class="fields">${btn('camera',I('Camera')+'Use camera','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
   ${uploadButton()}
-  <label style="margin-top:10px">AI meal hint (optional, great for soups & swallows)<input id="scanHint" placeholder="e.g. Amala, ewedu, grilled fish — or Jollof, chicken, dodo"></label>
-  <div class="between">${btn('aihint',I('Sparkle',16)+'Estimate from hint','text wide')}${btn('sample','Try sample bowl','text wide')}</div>
+  <label style="margin-top:10px">Meal description (optional)<input id="scanHint" placeholder="e.g. Amala, ewedu, grilled fish — or Jollof, chicken, dodo"></label>
+  <small>Estimating from text shares your description with Gym Up and may use Gemini.</small><div class="between">${btn('aihint',I('Sparkle',16)+'Estimate from hint','text wide')}${btn('sample','Try sample bowl','text wide')}</div>
   ${btn('food','Browse food library','wide text')}`)
  }else if(a==='upload')$('#upload').click()
  else if(a==='camera')startCamera()
  else if(a==='capture'){if($('video')?.videoWidth)analyze($('video'))}
- else if(a==='food'){stopCamera();dialog('Add food',foodForm('jollof')+'<div class="between">'+btn('scan',I('ScanLine')+'Scan photo','wide text')+btn('barcode',I('ScanBarcode')+'Scan barcode','wide text')+'</div>')}
+ else if(a==='food'){stopCamera();dialog('Add food',foodForm('')+'<div class="between">'+btn('scan',I('ScanLine')+'Scan photo','wide text')+btn('barcode',I('ScanBarcode')+'Scan barcode','wide text')+'</div>')}
  else if(a==='custom'){
   dialog('Custom food',`<form id="manual">${slotSelectHtml()}${input('Food name','name','','required maxlength="70"')}${input('Calories in this serving','kcal','','required type="number" min="0" max="99999"')}<div class="fields">${['Protein','Carbs','Fat'].map(n=>input(n+' (g)',n[0].toLowerCase(),0,'type="number" min="0" max="9999" step="any"')).join('')}</div>${submit('Log food')}</form>`)
  }
@@ -155,7 +137,7 @@ function uploadButton(){return btn('upload',I('ImagePlus')+'Upload photo','prima
 async function openBarcodeDialog(){
  stopCamera()
  dialog('Scan barcode',`<div id="bcamBox"></div>
- ${note('Look up packaged Nigerian snacks, drinks, oats or groceries via Gym Up’s PHP catalog & Open Food Facts.')}
+ ${note('Look up packaged Nigerian snacks, drinks, oats or groceries via Gym Up’s catalogue & Open Food Facts.')}
  <form id="barcodeForm">
   ${input('Barcode number','code','','required placeholder="e.g. 6151100001012"')}
   <div class="fields">${submit('Look up barcode')}${btn('bcam',I('Camera')+'Live camera','primary wide')}</div>
@@ -197,7 +179,7 @@ async function startBarcodeCamera(){
 
 async function lookupBarcode(code){
  const clean=String(code||'').trim();if(!clean)return
- const target=$('#barcodeResult');if(target)target.innerHTML=note('Looking up '+escapeHTML(clean)+' on PHP backend…')
+ const target=$('#barcodeResult');if(target)target.innerHTML=note('Looking up '+escapeHTML(clean)+' in the catalogue…')
  try{
   const res=await fetch('/api/nutrition/scan-barcode?code='+encodeURIComponent(clean))
   const data=await res.json()
@@ -207,7 +189,7 @@ async function lookupBarcode(code){
   }
   const it=data.item
   dialog('Review scanned item',note(`Matched via ${data.source==='LOCAL_LIBRARY'?'Gym Up Nigerian Catalog':'Open Food Facts'} (${escapeHTML(it.unitLabel)}). Confirm calories and log.`)+
-   `<form id="manual">${slotSelectHtml()}${input('Food name','name',it.name,'required maxlength="90"')}${input('Calories in this serving','kcal',it.caloriesKcal,'required type="number" min="0" max="99999"')}<div class="fields">${input('Protein (g)','p',Math.round(it.proteinG),'type="number" min="0" max="999" step="any"')}${input('Carbs (g)','c',Math.round(it.carbsG),'type="number" min="0" max="999" step="any"')}${input('Fat (g)','f',Math.round(it.fatG),'type="number" min="0" max="999" step="any"')}</div>${submit('Confirm & log food')}</form>`+
+   `<form id="manual" data-source="BARCODE">${slotSelectHtml()}${input('Food name','name',it.name,'required maxlength="90"')}${input('Calories in this serving','kcal',it.caloriesKcal,'required type="number" min="0" max="99999"')}<div class="fields">${input('Protein (g)','p',Math.round(it.proteinG),'type="number" min="0" max="999" step="any"')}${input('Carbs (g)','c',Math.round(it.carbsG),'type="number" min="0" max="999" step="any"')}${input('Fat (g)','f',Math.round(it.fatG),'type="number" min="0" max="999" step="any"')}</div>${submit('Confirm & log food')}</form>`+
    btn('barcode','Scan another barcode','wide text'))
  }catch{
   if(target)target.innerHTML=note('Could not reach barcode service. Try Custom food.')
@@ -215,7 +197,7 @@ async function lookupBarcode(code){
 }
 
 async function analyzeHintOnly(hint){
- dialog('Estimating plate…',note('Matching "'+escapeHTML(hint)+'" against Gym Up’s PHP Nigerian Food Engine…'))
+ dialog('Estimating plate…',note('Matching "'+escapeHTML(hint)+'" against Gym Up’s food library…'))
  try{
   const res=await fetch('/api/nutrition/scan-photo',{
    method:'POST',
@@ -224,9 +206,10 @@ async function analyzeHintOnly(hint){
   })
   const ai=res.ok?await res.json():null
   lastAiPlate=ai
-  dialog('Review AI meal estimate',renderAiPlateHtml(ai)+foodForm('jollof')+btn('scan','Back to scanner','wide text'))
+  if(!ai?.items?.length){dialog('No match yet',note('Try a specific dish, or search and choose a portion below.')+foodForm('')+btn('scan','Try again','wide text'));return}
+  dialog('Review AI meal estimate',renderAiPlateHtml(ai)+foodForm('')+btn('scan','Back to scanner','wide text'))
  }catch{
-  dialog('Add food',foodForm('jollof'))
+  dialog('Add food',foodForm(''))
  }
 }
 
@@ -241,7 +224,12 @@ function renderAiPlateHtml(ai){
  </div>`
 }
 
+function captureChoices(){
+ cloudPhoto=!!$('#cloudPhoto')?.checked
+ plateHint=$('#scanHint')?.value?.trim()||''
+}
 async function startCamera(){
+ captureChoices()
  stopCamera();let id=scanId
  dialog('Scan food','<div class="scanFrame"><video autoplay muted playsinline></video></div>'+btn('capture',I('Aperture')+'Capture food','primary orange wide')+uploadButton())
  try{
@@ -260,15 +248,17 @@ document.addEventListener('change',async e=>{
 })
 
 async function analyze(img){
- const hintVal=$('#scanHint')?.value?.trim()||''
+ if($('#cloudPhoto'))captureChoices()
+ const hintVal=plateHint,allowCloud=cloudPhoto
+ cloudPhoto=false;plateHint=''
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=img.videoWidth||img.naturalWidth,h=img.videoHeight||img.naturalHeight,d=Math.min(w,h)
  canvas.width=canvas.height=448;ctx.drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,448,448)
  const dataUrl=canvas.toDataURL('image/jpeg',.85)
  stopCamera();const id=scanId
- dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${note('Analyzing photo with Gym Up Vision & on-device recognition…')}${btn('food','Add manually','text wide')}</div>`)
+ dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${note('Looking for a match…')}${btn('food','Add manually','text wide')}</div>`)
 
  // Run PHP Backend AI Vision / Nigerian Meal Engine in parallel with on-device TF.js MobileNet
- const aiPromise=fetch('/api/nutrition/scan-photo',{
+ const aiPromise=!allowCloud?Promise.resolve(null):fetch('/api/nutrition/scan-photo',{
   method:'POST',
   headers:{'Content-Type':'application/json'},
   body:JSON.stringify({imageBase64:dataUrl,mimeType:'image/jpeg',mealHint:hintVal||undefined})
@@ -299,14 +289,14 @@ async function analyze(img){
   if(match)message='Possible match · '+foods[match][0]+'. Confirm the food and adjust the serving weight.'
   else if(suggestions.length)message=message||'Unsure about this food. Confirm the suggestion or pick a different dish.'
   else if(sorted.slice(0,4).some(x=>[923,809,659,813].includes(x))){message='This looks like a prepared meal. Confirm the plate below or log each dish.'}
-  else message='Review the detected plate or choose a food below.'
- }catch{message='Review the suggested Nigerian plate or choose a food below.'}
+  else message='No reliable match. Choose a food below.'
+ }catch{message='Choose a food below to continue.'}
 
  const ai=await aiPromise
  if(scanId!==id||!$('#match'))return
  lastAiPlate=(ai&&(ai.mode==='GEMINI_LIVE'||hintVal||!match))?ai:null
  $('#modalTitle').textContent='Review scan';$('.scanFrame').classList.add('still')
- $('#match').innerHTML=(lastAiPlate?renderAiPlateHtml(lastAiPlate):'')+note(message)+'<div class="suggestions">'+suggestions.filter(x=>foods[x]).map(x=>btn('suggest:'+x,foods[x][0])).join('')+'</div>'+foodForm(match||'bowl')+btn('scan','Scan again','wide text')
+ $('#match').innerHTML=(lastAiPlate?renderAiPlateHtml(lastAiPlate):'')+note(message)+'<div class="suggestions">'+suggestions.filter(x=>foods[x]).map(x=>btn('suggest:'+x,foods[x][0])).join('')+'</div>'+foodForm(match||'')+btn('scan','Scan again','wide text')
 }
 
 function foodOptionsHtml(selectedId,filterText=''){
@@ -344,6 +334,7 @@ document.addEventListener('input',e=>{
   const cur=sel.value
   sel.innerHTML='<option value="">Select a food</option>'+foodOptionsHtml(cur,e.target.value)
   const firstOpt=sel.querySelector('option[value]:not([value=""])')
+  if(!firstOpt){form.elements.grams.value='';$('#estimate').textContent='No matching food. Try another name.';return}
   if(e.target.value.trim()&&firstOpt){
    sel.value=firstOpt.value
    form.elements.grams.value=foods[sel.value]?.[5]||''
@@ -365,7 +356,7 @@ function submitMeal(form,f){
   :{name:f.name,kcal:+f.kcal,p:Math.round(+f.p||0),c:Math.round(+f.c||0),f:Math.round(+f.f||0),slot}
  const entry={...m,day:key()}
  state.meals.unshift(entry)
- syncMealToBackend(entry,form.id==='portion'?'LOCAL_LIBRARY':'MANUAL')
+ syncMealToBackend(entry,form.id==='portion'?'LOCAL_LIBRARY':form.dataset.source||'MANUAL')
  commit(m.kcal+' kcal logged')
 }
 window.addEventListener('pagehide',stopCamera)

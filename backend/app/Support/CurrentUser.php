@@ -19,10 +19,21 @@ class CurrentUser
         $payload = SessionToken::verify(is_string($raw) ? $raw : null);
 
         if (isset($payload['userId']) && is_string($payload['userId'])) {
-            return User::with([
+            $member = User::with([
                 'staffGym:id,name,slug,area',
                 'creatorProfile:id,user_id,display_name',
             ])->find($payload['userId']);
+            if (! $member || (int) ($payload['version'] ?? -1) !== (int) $member->session_version || ($payload['expires'] ?? 0) <= time()) {
+                return null;
+            }
+            if (self::reserved($member->email) && ! app()->environment('testing')) {
+                return null;
+            }
+            if ($request->hasHeader('X-Gym-Profile') && $request->header('X-Gym-Profile') !== 'user_'.$member->id) {
+                return null;
+            }
+
+            return $member;
         }
 
         return null;
@@ -30,25 +41,20 @@ class CurrentUser
 
     public static function resolve(Request $request): ?User
     {
-        $explicit = self::resolveExplicit($request);
-        if ($explicit) {
-            return $explicit;
-        }
+        return self::resolveExplicit($request);
+    }
 
-        if (config('gymup.demo_fallback', true)) {
-            return User::with([
-                'staffGym:id,name,slug,area',
-                'creatorProfile:id,user_id,display_name',
-            ])->where('email', config('gymup.demo_email', 'femi@gymup.ng'))->first();
-        }
-
-        return null;
+    public static function reserved(string $email): bool
+    {
+        return ! config('gymup.show_demo_roster') && in_array(strtolower($email), config('gymup.demo_accounts'), true);
     }
 
     public static function makeCookie(User $user): Cookie
     {
         $token = SessionToken::sign([
             'userId' => $user->id,
+            'version' => (int) $user->session_version,
+            'expires' => now()->addDays(config('gymup.session_days'))->timestamp,
             'role' => $user->role,
         ]);
 

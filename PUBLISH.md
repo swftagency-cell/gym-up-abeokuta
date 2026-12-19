@@ -1,61 +1,36 @@
-# Publishing Gym Up (ChatGPT UI + PHP / Laravel 12 Backend)
+# Gym Up · Staging and migration checklist
 
-The entire application—both your **ChatGPT UI** (`backend/public/spa.html`, CSS, JS, fonts, images, and TensorFlow.js food weights) and the **PHP / Laravel 12 REST API** (`/api/*`)—is self-contained inside `backend/` and packaged ready for upload at `dist/gym-up-php-publish.zip`.
+**Hold the current Render deployment until data preservation is resolved.** The existing service uses local SQLite. A restart, spin-down, environment change or deploy can lose that database. [Render documents free service limits and shell availability](https://render.com/docs/free).
 
----
+## 1. Preserve the current service
 
-## Pre-Publish Checklist
+- Check whether anyone has used real member, health, seller or order data. Keep new signups and real activity out of the demo until migration is complete.
+- Check for an existing off-service backup and whether the current instance offers shell access. Free Render web services lack dashboard and SSH shell access. Deploying a backup endpoint would replace the instance first. Contact Render support about recovery options if the only copy is trapped on that service. Account exports alone are incomplete.
+- If a shell on the running instance is already available, pause writes and use SQLite's online backup tool on the actual database path. Store the snapshot outside the public web root. Transfer it through a private channel to encrypted storage, verify it opens, and retain it through cutover. Do not put the file in source control, a public link or chat.
+- If the database holds only disposable examples and there is no backup, obtain the owner's explicit decision before starting fresh. Never silently treat example content as verified partners.
 
-1. **Generate the latest upload archive** (already built for you in `dist/gym-up-php-publish.zip`):
-   ```bash
-   npm run package:publish
-   ```
-2. **Production environment secrets** (copy `backend/.env.production.example` to `.env` on your server):
-   - Run `php artisan key:generate` to set `APP_KEY`.
-   - Set a strong random string for `GYMUP_SESSION_SECRET`.
-   - Set `APP_ENV=production`, `APP_DEBUG=false`, and `GYMUP_DEMO_FALLBACK=false`.
-   - *(Optional)* Add `GEMINI_API_KEY` for live Google Gemini Vision multi-dish photo recognition.
-   - *(Optional)* Keep `FEATURE_LIVE_CHECKOUT=false` during the initial Abeokuta closed pilot until Paystack keys (`PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`) and partner settlement terms are verified.
+## 2. Rehearse in isolation
 
----
+Provision an empty PostgreSQL database and a separate staging deployment with automatic deployment off. Keep email, real payments and real member traffic disabled. Set DATABASE_URL in the Docker runtime or DB_URL for a standalone Laravel CLI. Use DB_CONNECTION=pgsql and encrypted transport to the provider. Provision APP_KEY and GYMUP_SESSION_SECRET separately for each environment. Set APP_URL to the correct HTTPS origin.
 
-## Option 1: Publish on Shared PHP + MySQL / cPanel Hosting (Whogohost, QServers, Hostinger, Namecheap)
+The importer needs a migrated, empty target. Run these commands from backend in a private administrative environment before starting the normal web container. The container seeds a food catalogue at startup. Use an empty destination for each restore.
 
-1. In cPanel, ensure **PHP 8.2 or 8.3** is selected (**Select PHP Version** → enable `pdo_mysql`, `mbstring`, `bcmath`, `gd`, `zip`, `curl`).
-2. Create a MySQL database & user in **MySQL® Databases**.
-3. Upload `dist/gym-up-php-publish.zip` into a folder outside `public_html` (e.g., `/home/yourusername/gymup`) and **Extract** it.
-4. Copy `.env.production.example` to `.env` inside `/home/yourusername/gymup` and fill in your MySQL database name, username, password, and `APP_URL`.
-5. Point your domain's **Document Root** to `/home/yourusername/gymup/public` (or replace `public_html` with a symlink `ln -s /home/yourusername/gymup/public /home/yourusername/public_html`).
-6. Open cPanel **Terminal** (or SSH) and run:
-   ```bash
-   cd ~/gymup
-   php artisan key:generate --force
-   php artisan migrate --force --seed
-   php artisan config:cache
-   php artisan route:cache
-   ```
+    php artisan migrate --force
+    php artisan gymup:import-snapshot /private/location/backup.sqlite
+    php artisan gymup:import-snapshot /private/location/backup.sqlite --commit
 
----
+The first import rolls back. The second commits only after validating the SQLite file and checking counts for 35 application tables in one transaction. The command rejects a populated destination. It skips sessions, password reset tokens, temporary tables and jobs. It retains an allowlist of training preferences from each legacy dashboard snapshot. The original backup is necessary to reconcile snapshot-only entries, previously incorrect times and any historical photos or health data. Review such differences privately before accepting the migration. The importer does not guess missing dates, restore sensitive browser fields, or promote example users. Previously seeded demo identities are blocked on member deployments.
 
-## Option 2: 1-Click Cloud Deploy (Render or Railway via Docker)
+Verify counts and representative records for accounts, logs, goals, bookings, orders and plan access. Enable provider backups and restore once into another empty database. Verify data survives a staging redeploy. Keep traffic on hold until rollback and recovery have both been rehearsed.
 
-This repository includes [Dockerfile](file:///Users/mac/.gemini/antigravity/scratch/gym-up/Dockerfile), [render.yaml](file:///Users/mac/.gemini/antigravity/scratch/gym-up/render.yaml), and [railway.json](file:///Users/mac/.gemini/antigravity/scratch/gym-up/railway.json):
+## 3. Connect pilot services
 
-1. Push `/Users/mac/.gemini/antigravity/scratch/gym-up` to a private GitHub repository.
-2. **On Render**: Click **New → Blueprint** and select your repo (`render.yaml` automatically provisions persistent disk storage, generates `APP_KEY` & `GYMUP_SESSION_SECRET`, runs migrations + initial Abeokuta seed, and exposes `/api/health`).
-3. **On Railway**: Click **New Project → Deploy from GitHub repo** (Railway detects `railway.json` & `Dockerfile` automatically; attach a MySQL/Postgres service or volume and set `GEMINI_API_KEY` if desired).
+- Store secrets in the deployment provider's private settings. Never paste them into the browser code. The production container requires PostgreSQL and rejects live Paystack keys. Set GYMUP_SHOW_DEMO_ROSTER=false and GYMUP_REQUIRE_TEST_CHECKOUT=true.
+- Configure the Paystack test secret as PAYSTACK_SECRET_KEY. Use the test webhook at the staging origin followed by /api/webhooks/paystack. Leave a separate webhook secret unset for the same test integration. The server initializes a transaction, then verifies test mode, reference, amount, currency and success before fulfillment. See [Paystack transactions](https://paystack.com/docs/api/transaction/) and [payment verification](https://paystack.com/docs/payments/verify-payments/).
+- Confirm a plan unlock and a physical pickup with distinct buyer and seller test accounts. Try cancellation, mismatched payment, a delayed webhook and duplicate confirmation. Do not deliver real goods or paid content against test payments.
+- Configure a verified sender and SMTP transport, then set GYMUP_MAIL_READY=true. Test email delivery and link expiry before inviting members. Configure GEMINI_API_KEY only for voluntary cloud analysis. Validate representative dishes with reviewed portions.
+- The iPhone project is in ios. Check both origin checks before switching environments. Sign and test on a physical iPhone with a consenting tester. Test guest access, HealthKit permission refusal, grant, disconnect and sign-out.
 
----
+## 4. Controlled rollout
 
-## Option 3: VPS / Laravel Forge (Ubuntu + Nginx + PHP-FPM)
-
-1. Point Nginx `root` to `/var/www/gym-up/backend/public;` with standard Laravel `try_files $uri $uri/ /index.php?$query_string;`.
-2. Deploy with:
-   ```bash
-   cd /var/www/gym-up
-   npm run sync:ui
-   cd backend
-   composer install --no-dev --optimize-autoloader
-   php artisan migrate --force
-   php artisan config:cache && php artisan route:cache
-   ```
+Confirm owner access, operational support, real gym assignments, privacy wording, moderation and backup recovery. Use separate staging and member databases. Do not transfer demo orders into real sales reports. Enable invitations gradually. Watch failed sync attempts and test order states. Payment processing, creator payouts, subscriptions and refund operations require a separate launch review.

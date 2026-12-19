@@ -32,7 +32,7 @@ function topography(){
 function personalDashboard(){
  const p=prefs(),weekLogs=state.workouts.filter(w=>w.day>=key(-6)&&w.day<=key()),min=sum(weekLogs,'mins'),weight=lastWeight(),status=[p.focus,p.experience,p.location].filter(Boolean)
  return `<div class="personal">
- <div class="between dashHeading">${btn('nav:Today',I('ChevronLeft',17)+'Today','text')}<div class="row">${btn('pPrivacy',I('LockKeyhole',15)+'Private on this device','privacyTag')}${circle('nav:Settings','Settings','Settings')}</div></div>
+ <div class="between dashHeading">${btn('nav:Today',I('ChevronLeft',17)+'Today','text')}<div class="row">${btn('pPrivacy',I('LockKeyhole',15)+hub.signed?'Your privacy':'Private on this device','privacyTag')}${circle('nav:Settings','Settings','Settings')}</div></div>
  <div class="profilePanel">${topography()}<div class="identityCard">${btn('pEdit',privateAvatar(),'portrait','Edit private profile photo')}<div><div class="tag">My progress</div><h1>${E(privateName())}<em>.</em></h1><div class="bioLine">${status.map(E).join(' · ')}</div></div></div>
  ${btn('pEdit',I('Pencil',15)+'Edit profile','pill editMe','Edit personal profile')}
  <div class="myStats">${[[I('Dumbbell',19),weekLogs.length,'Sessions · 7 days'],[I('Clock3',18),min+' min','Training · 7 days'],[I('Flame',19,true),streak()+' '+(streak()===1?'day':'days'),'Current streak']].map(([icon,v,n])=>`<div><strong>${icon}${v}</strong><small>${n}</small></div>`).join('')}</div></div>
@@ -101,7 +101,7 @@ function editPrivate(){
  ${choose('focus','Training goal',['General fitness','Build muscle','Improve endurance','Build strength','Stay consistent','Improve mobility'],p.focus)}
  ${choose('experience','Experience',['Getting started','Intermediate','Advanced'],p.experience)}
  <div class="fields">${input('Height (cm)','height',p.height,'type="number" min="1" max="300" step=".1" placeholder="Optional"')}${choose('unit','Weight units',['kg','lb'],p.unit)}</div>
- ${note('Private to this browser. Change your public name and photo separately under Community profile.') }${submit('Save profile')}</form>`)
+ ${note('Your private photo, location and body measurements stay here. Signed-in members sync their training name and goals.') }${submit('Save profile')}</form>`)
 }
 const numField=(l,n,v,max=9999)=>input(l,n,v,'required type="number" min="1" max="'+max+'"')
 function goalEditor(){
@@ -179,7 +179,7 @@ function healthReply({status,days}){
 window.gymHealthResult=healthReply
 function personalAction(a,id){
  switch(a){
- case 'pPrivacy':dialog('Dashboard settings',listItem('LockKeyhole','Stored on this device','Profile, measurements, meals, workout history and imported Health records stay in this browser. Anyone with access to this browser profile may see them.')+memberLink()+btn('pGoals','Edit fitness goals','pill wide')+btn('pHealth','Apple Health','pill wide')+btn('export','Export personal data','pill wide')+note('The downloaded file contains personal information. Keep it private. Live HealthKit readings are excluded.')+btn('reset','Clear local data and start fresh','wide text'));break
+ case 'pPrivacy':dialog('Dashboard settings',listItem('LockKeyhole','Your records',hub.signed?'Workouts, meals and training goals sync to your account. Apple Health imports, private photos and measurements stay here.':'Your progress stays in this browser. Anyone with access to this browser profile may see it.')+memberLink()+btn('pGoals','Edit fitness goals','pill wide')+btn('pHealth','Apple Health','pill wide')+btn('export','Export personal data','pill wide')+note('The downloaded file contains personal information. Keep it private. Live HealthKit readings are excluded.')+btn('reset','Clear local data and start fresh','wide text'));break
  case 'pEdit':editPrivate();break
  case 'pGoals':goalEditor();break
  case 'pRange':period=Number(id);pickedDay=0;redrawTrend();break

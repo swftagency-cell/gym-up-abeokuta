@@ -9,6 +9,8 @@ class HubOrder extends Model
 {
     use HasUlids;
 
+    protected $hidden = ['checkout_url'];
+
     protected $guarded = [];
 
     protected function casts(): array

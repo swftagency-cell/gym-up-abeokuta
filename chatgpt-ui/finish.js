@@ -54,8 +54,7 @@ function loadDevice(){
  scope=hub.scope||(hub.signed?hub.me||'signed':'guest')
  const serverState=hub.signed&&hub.savedState?hub.savedState:null
  const old=localRead('logs',null)
- state=serverState||old||initial(false)
- if(serverState)localStorage.setItem(deviceKey('logs'),JSON.stringify(state))
+ state=hub.signed?restoreProgress(old,serverState):(old||initial(false))
  if(!serverState&&old?.seed&&!old.personal&&!old.onboarded&&old.name==='Tobi'&&old.goal===5&&old.cal===2400&&old.workouts?.length===9&&old.meals?.length===3){
   const fixture=initial(true)
   const shift=(Date.parse(old.start)-Date.parse(fixture.start))/86400000
@@ -64,7 +63,7 @@ function loadDevice(){
    state={...old,workouts:[],meals:[],seed:false,joined:false,name:'Athlete',start:key()}
   }
  }
- if(!old&&!serverState)state.name=hub.userName?hub.userName.split(' ')[0]:'Athlete'
+ if(!old&&!serverState?.name)state.name=hub.userName?hub.userName.split(' ')[0]:'Athlete'
  localShop=localRead('shop',freshShop())
  slide=state.session?.plan??recommendation({...prefs(),place:state.place})
  applyOptions()
@@ -73,6 +72,18 @@ function loadDevice(){
 async function launch(){
  await sync();loadDevice()
  appReady=true;document.body.classList.remove('booting')
+ if(hub.signed)flushProgress()
+ if(location.hash.startsWith('#Recover/')){
+  const [,token,mail]=location.hash.split('/')
+  replaceRoute('SignIn');openScreen('SignIn')
+  if(mail&&token)recoveryForm(token,decodeURIComponent(mail))
+  return
+ }
+ if(new URLSearchParams(location.search).has('checkout')){
+  const id=new URLSearchParams(location.search).get('checkout')
+  replaceRoute('Marketplace')
+  if(hub.signed&&order(id)){openScreen('Marketplace');hubAction('xverify',id);return}
+ }
  let requested=readRoute()
  if(requested==='SignIn'){openScreen('SignIn');return}
  if(!state.onboarded){
@@ -121,10 +132,10 @@ function settingsPage(){
  const o=profileOptions(),p=prefs()
  return head(I('Settings',15)+'My account','Settings',btn('nav:Dashboard',I('ChartSpline',17)+'Progress','pill'))+
  `<div class="settingsLayout">
- <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · PHP Cloud Sync':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
+ <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · <span id="cloudStatus">'+(pending.length?'Waiting to sync':'Activity synced')+'</span>':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
  ${tile('xmember','UserRound',hub.me?'Community profile':hub.signed?'Create community profile':'Sign in for community',hub.me?'Your public details':'For posting, following and selling')}
  ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Confirm gym visits & review listings'):''}
- ${tile('uauth','UserRoundCog','Switch account / Pilot roles','Test Member, Coach, Gym Owner or Admin')}
+ ${hub.showDemoRoster?tile('uauth','UserRoundCog','Switch demo account'):''}
  ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or create account','primary wide')}</section>
  <section class="card settingGroup"><h2>Training & health</h2>
  ${tile('uquiz','ListChecks','Training preferences',(state.place||'Gym')+' · '+p.experience)}
@@ -137,7 +148,7 @@ function settingsPage(){
  <section class="card settingGroup"><h2>In-app notifications</h2>
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
- <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Download full account JSON from PHP server':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
+ <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Workouts, meals, preferences and orders':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
  </div>`
 }
 
@@ -158,11 +169,12 @@ function authModal(mode=authMode){
   <form id="${isLogin?'u-login':'u-register'}">
    ${!isLogin?input('Full name','displayName','','required minlength="2" maxlength="60" placeholder="e.g. Tobi Adeyemi"'):''}
    ${input('Email address','email','','required type="email" autocomplete="email" placeholder="you@example.com"')}
-   ${input('Password','password','','required type="password" minlength="6" placeholder="Minimum 6 characters"')}
-   ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" checked required><span>I confirm I am 18+ and accept Gym Up’s Abeokuta pilot privacy notice (NDPA 2023).</span></label>`:''}
+   ${input('Password','password','',isLogin?'required type="password" autocomplete="current-password"':'required type="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"')}
+   ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" required><span>I am 18 or older and accept the Gym Up privacy notice.</span></label>`:''}
+   ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary><p>Gym Up stores your email, profile, workouts, meals, goals and orders to provide your account. Community posts and listings are public. Apple Health imports, body measurements and private profile photos stay in this browser. AI photo analysis is optional and sends your image to Gym Up and Google Gemini. Export your account data in Settings.</p></details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):''}
    ${submit(isLogin?'Sign in':'Create account & start')}
   </form>
-  ${hub.showDemoRoster!==false?`<div class="demoRoster">
+  ${hub.showDemoRoster===true?`<div class="demoRoster">
    <small class="caption">1-Click Abeokuta Pilot Demo Accounts</small>
    <div class="demoGrid">
     ${demos.map(([em,nm,rl])=>`<button type="button" class="demoCard" data-do="udemo:${em}"><b>${E(nm)}</b><small>${E(rl)}</small></button>`).join('')}
@@ -170,8 +182,22 @@ function authModal(mode=authMode){
   </div>`:''}`)
 }
 
+let recoveryDetails=null
+function recoveryForm(token,email){
+ recoveryDetails=token?{token,email}:null
+ const fields=token?input('New password','password','','required type="password" minlength="10" maxlength="72" autocomplete="new-password"')+input('Confirm password','password_confirmation','','required type="password" minlength="10" maxlength="72" autocomplete="new-password"'):input('Email address','email','','required type="email" autocomplete="email"')
+ dialog(token?'Choose a new password':'Reset password','<form id="u-recovery">'+fields+submit(token?'Save password':'Send reset link')+'</form>')
+}
 async function authSubmit(form,f){
  task(async()=>{
+  if(form.id==='u-recovery'){
+   const token=recoveryDetails
+   const r=await fetch(token?'/api/auth/recover':'/api/auth/forgot',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...f,...token})})
+   if(!r.ok)throw Error((await r.json()).error||'Please try again later.')
+   recoveryDetails=null
+   if(token){location.replace('/#SignIn');location.reload();return}
+   dialog('Check your email',note('If an account exists, a reset link will arrive shortly.')+btn('uauth','Back to sign in','primary wide'));return
+  }
   const isLogin=form.id==='u-login'
   const url=isLogin?'/api/auth/login':'/api/auth/register'
   const payload=isLogin
@@ -209,16 +235,18 @@ function openDeskModal(){
 }
 
 function help(){
- dialog('Help & privacy',`<div class="helpText"><h3>Where is my information?</h3>${note('In Guest mode, workouts, meals, goals and imported Apple Health data stay on this device. When signed in, your progress syncs privately to Gym Up’s PHP / Laravel database and is never exposed to gym staff or ad networks.')}
+ dialog('Help & privacy',`<div class="helpText"><h3>Where is my information?</h3>${note('In Guest mode, workouts, meals, goals and imported Apple Health data stay on this device. When signed in, your training profile, goals, workouts and meals sync to your account. Apple Health imports, body measurements and private photos stay on this device.')}
  <h3>What does sign-in do?</h3>${note('Sign in unlocks cross-device backup, live gym visit bookings, community posts, follows, comments, Marketplace orders, and Seller studio.')}
- <h3>How does Scan & Track Calories work?</h3>${note('Snap a meal photo, describe a Nigerian dish plate, scan a packaged barcode, or search 85+ local & international foods. Portion estimates are always reviewed by you before saving.')}
+ <h3>How does Scan & Track Calories work?</h3>${note('Optional AI photo analysis sends a cropped photo to Gym Up and Google Gemini. You can also scan on this device, search the food library or look up a barcode. Portion estimates are always reviewed by you before saving.')}
  <h3>How do I change my plan?</h3>${note('Open Settings, then Training preferences to update your answers. Fitness and nutrition goals are editable targets, not a medical prescription.')}
  <h3>How does Apple Health work?</h3>${note('Import a snapshot from Health on iPhone. Gym Up reads the last 90 days locally in your browser.')}</div>`)
 }
 
 function resetDevice(){
+ if(pending.length){toast('Sync pending changes before clearing this device.');return}
  clearHealth();clearLocalShop()
  localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
+ if(hub.signed){location.reload();return}
  state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0
  destination='';flowReturn='';draft=null;startSurvey()
 }
@@ -227,6 +255,7 @@ function uiAction(a,id){
  switch(a){
  case 'umenu':menuSheet();break
  case 'uhelp':help();break
+ case 'uforgot':recoveryForm();break
  case 'uauth':authModal('login');break
  case 'utab':authModal(id);break
  case 'udemo':
@@ -289,7 +318,7 @@ function entryView(){
   ${offline?note('Shared features are offline. Continue as a guest or try again.'):''}
   ${offline?btn('uretry','Try again','primary authMain'):auth}
   ${hub.signed?signOut():`<div class="orLine">or</div>${btn('ucontinue',state.onboarded?'Resume guest profile':'Continue as guest','authMain alt')}
-  <small>Guest activity stays on this device · Sign in for cloud sync & Pilot roles.</small>`}</div>`
+  <small>Guest activity stays on this device · Sign in to sync workouts and meals.</small>`}</div>`
  }else surveyContent()
 }
 

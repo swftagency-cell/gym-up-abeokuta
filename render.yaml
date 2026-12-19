@@ -1,7 +1,4 @@
-# Render Blueprint — deploys Gym Up (PHP 8.3 / Laravel 12 + Nginx + SQLite out of the box)
-# Uses built-in SQLite on Render's Free tier so it does not consume a free Postgres slot.
-# (To attach external Neon/Supabase/Render Postgres anytime, set DATABASE_URL in Environment.)
-
+# Gym Up member deployment. Use an external PostgreSQL service. Import a verified backup before cutover.
 services:
   - type: web
     name: gym-up-abeokuta
@@ -22,15 +19,20 @@ services:
       # "chatgpt" serves the /// GYM UP orange UI; set to "pilot-v1" to serve the first teal Pilot UI
       - key: UI_VARIANT
         value: "chatgpt"
-      # Set GYMUP_SHOW_DEMO_ROSTER to "false" before inviting external public users
       - key: GYMUP_SHOW_DEMO_ROSTER
-        value: "true"
-      - key: GYMUP_DEMO_FALLBACK
         value: "false"
+      - key: APP_URL
+        value: "https://gym-up-abeokuta.onrender.com"
       - key: DB_CONNECTION
-        value: "sqlite"
-      - key: DB_DATABASE
-        value: "/var/www/html/database/database.sqlite"
+        value: "pgsql"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSLMODE
+        value: "require"
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: GYMUP_MAIL_READY
+        value: "false"
       - key: FEATURE_AI_MEAL_SCAN
         value: "true"
       - key: FEATURE_REWARDS

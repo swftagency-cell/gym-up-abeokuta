@@ -11,6 +11,7 @@ use App\Models\XpEntry;
 use App\Support\Camel;
 use App\Support\CurrentUser;
 use App\Support\Lagos;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,9 +66,10 @@ class WorkoutController extends Controller
         }
 
         $validated = $request->validate([
-            'title' => ['required', 'string', 'min:2', 'max:100'],
+            'title' => ['required', 'string', 'min:1', 'max:100'],
             'category' => ['nullable', Rule::in(['Strength', 'Cardio', 'Mobility', 'Group Class', 'Recovery'])],
-            'durationMin' => ['required', 'integer', 'min:5', 'max:300'],
+            'day' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now(Lagos::TZ)->toDateString()],
+            'durationMin' => ['required', 'integer', 'min:1', 'max:1440'],
             'note' => ['nullable', 'string', 'max:500'],
             'visibility' => ['nullable', Rule::in(['PRIVATE', 'CREW', 'PUBLIC'])],
             'clientIdempotencyKey' => ['nullable', 'string', 'max:120'],
@@ -88,9 +90,12 @@ class WorkoutController extends Controller
             }
         }
 
-        $week = Lagos::weekBounds();
+        $performed = ! empty($validated['day'])
+            ? CarbonImmutable::parse($validated['day'].' 12:00:00', Lagos::TZ)->utc()
+            : now();
+        $week = Lagos::weekBounds($performed);
 
-        $result = DB::transaction(function () use ($user, $validated, $week) {
+        $result = DB::transaction(function () use ($user, $validated, $week, $performed) {
             $visibility = $validated['visibility'] ?? 'PRIVATE';
 
             $workout = WorkoutSession::create([
@@ -99,7 +104,7 @@ class WorkoutController extends Controller
                 'category' => $validated['category'] ?? 'Strength',
                 'duration_min' => (int) $validated['durationMin'],
                 'note' => isset($validated['note']) && trim($validated['note']) !== '' ? trim($validated['note']) : null,
-                'performed_at' => now(),
+                'performed_at' => $performed,
                 'visibility' => $visibility,
                 'source' => 'SELF_REPORTED',
                 'client_idempotency_key' => $validated['clientIdempotencyKey'] ?? null,

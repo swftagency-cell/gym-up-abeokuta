@@ -26,13 +26,14 @@ class GymUpApiTest extends TestCase
     private function cookieHeaderFor(string $email): array
     {
         $user = User::where('email', $email)->firstOrFail();
-        $token = SessionToken::sign(['userId' => $user->id, 'role' => $user->role]);
+        $token = SessionToken::sign(['userId' => $user->id, 'version' => 0, 'expires' => time() + 3600, 'role' => $user->role]);
 
         return ['Cookie' => 'gymup_session='.$token];
     }
 
     public function test_health_and_me_endpoints_return_seeded_pilot_context(): void
     {
+        $this->withHeaders($this->cookieHeaderFor('femi@gymup.ng'));
         $this->getJson('/api/health')
             ->assertOk()
             ->assertJsonPath('service', 'gym-up-php-backend');
@@ -47,6 +48,7 @@ class GymUpApiTest extends TestCase
 
     public function test_scan_and_track_calories_enforces_user_confirmation_and_matches_nigerian_dishes(): void
     {
+        $this->withHeaders($this->cookieHeaderFor('femi@gymup.ng'));
         $this->getJson('/api/nutrition/foods?q=jollof')
             ->assertOk()
             ->assertJsonPath('foods.0.name', 'Jollof Rice (Party Style)');
@@ -88,6 +90,7 @@ class GymUpApiTest extends TestCase
 
     public function test_workout_logging_is_idempotent_and_deletion_reverses_xp(): void
     {
+        $this->withHeaders($this->cookieHeaderFor('femi@gymup.ng'));
         $key = 'offline-retry-key-001';
 
         $first = $this->postJson('/api/workouts', [
@@ -120,6 +123,7 @@ class GymUpApiTest extends TestCase
 
     public function test_gym_staff_privacy_boundary_and_qr_validation(): void
     {
+        $this->withHeaders($this->cookieHeaderFor('femi@gymup.ng'));
         // Regular member blocked from staff endpoint
         $this->getJson('/api/gyms/staff')->assertStatus(403);
 
@@ -141,6 +145,7 @@ class GymUpApiTest extends TestCase
 
     public function test_duplicate_voucher_redemption_fails(): void
     {
+        $this->withHeaders($this->cookieHeaderFor('femi@gymup.ng'));
         $offer = MerchantOffer::firstOrFail();
 
         $this->postJson('/api/offers', ['offerId' => $offer->id])->assertCreated();
@@ -207,7 +212,8 @@ class GymUpApiTest extends TestCase
         $guestFeed = $this->getJson('/api/feed')->assertOk()->json();
         $this->assertFalse($guestFeed['signed']);
         $this->assertSame('guest', $guestFeed['scope']);
-        $this->assertGreaterThanOrEqual(8, count($guestFeed['items']));
+        $this->assertGreaterThanOrEqual(7, count($guestFeed['items']));
+        $this->assertFalse(collect($guestFeed['items'])->contains('id', 'whey'));
         // Private plan content must NOT leak to non-buyers
         $foundation = collect($guestFeed['items'])->firstWhere('id', 'foundation');
         $this->assertNull($foundation['content']);
@@ -224,10 +230,11 @@ class GymUpApiTest extends TestCase
         $this->withHeaders($femiHeaders)->postJson('/api/update', [
             'op' => 'book_visit',
             'gymId' => $forgeId,
-            'day' => '2026-12-20',
+            'day' => now()->addDays(3)->toDateString(),
             'note' => 'First strength session',
         ])->assertOk();
 
+        config(['gymup.require_test_checkout' => false]);
         // Femi requests Strong Foundations training plan from Ada
         $orderRes = $this->withHeaders($femiHeaders)->postJson('/api/update', [
             'op' => 'request',

@@ -34,6 +34,17 @@ if [ -n "${DATABASE_URL:-}" ] && [[ "${DATABASE_URL}" == postgres* ]]; then
   export DB_URL="${DATABASE_URL}"
 fi
 
+if [ "${APP_ENV:-production}" = production ]; then
+  if [[ "${DATABASE_URL:-}" != postgres* ]] || [ -z "${GYMUP_SESSION_SECRET:-}" ]; then
+    echo "Production requires persistent PostgreSQL and a session secret. No migration attempted." >&2
+    exit 1
+  fi
+  if [[ -n "${PAYSTACK_SECRET_KEY:-}" && "${PAYSTACK_SECRET_KEY}" != sk_test_* ]]; then
+    echo "Only Paystack test mode is supported." >&2
+    exit 1
+  fi
+fi
+
 # Ensure SQLite database file exists & is writable by www-data when DB_CONNECTION=sqlite
 if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
   export DB_CONNECTION="sqlite"
@@ -47,7 +58,7 @@ fi
 
 php artisan config:clear
 php artisan migrate --force --no-interaction
-php artisan gymup:seed-if-empty --no-interaction
+php artisan db:seed --class=FoodCatalogueSeeder --force --no-interaction
 
 # Bake all resolved env vars into Laravel's config cache so PHP-FPM workers read them reliably
 php artisan config:cache

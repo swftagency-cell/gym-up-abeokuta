@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\User;
+use App\Support\MemberProgress;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -18,3 +21,62 @@ Artisan::command('gymup:seed-if-empty', function () {
         $this->info('Database already seeded ('.User::count().' users) — skipping seed.');
     }
 })->purpose('Seed initial Gym Up Abeokuta data only when database is empty');
+
+Artisan::command('gymup:import-snapshot {file} {--commit}', function () {
+    $file = realpath($this->argument('file'));
+    if (! $file || ! is_file($file) || DB::connection()->getDriverName() !== 'pgsql') {
+        $this->error('Supply a SQLite backup and an empty, migrated PostgreSQL destination.');
+
+        return 1;
+    }
+    $source = new PDO('sqlite:'.$file);
+    $source->exec('PRAGMA query_only=ON');
+    if ($source->query('PRAGMA integrity_check')->fetchColumn() !== 'ok' || $source->query('PRAGMA foreign_key_check')->fetch()) {
+        $this->error('Backup failed integrity checks.');
+
+        return 1;
+    }
+    $tables = explode(' ', 'gyms membership_plans users consent_records visit_requests entitlements workout_sessions milestones food_items meal_logs meal_log_items crews crew_memberships crew_posts crew_comments moderation_reports user_blocks challenges challenge_enrollments xp_entries merchant_offers offer_claims creator_profiles creator_programs orders audit_events hub_pictures hub_members hub_items hub_posts hub_comments hub_links hub_orders hub_messages user_app_states');
+    DB::beginTransaction();
+    $table = 'preflight';
+    try {
+        foreach ($tables as $table) {
+            if (DB::table($table)->exists()) {
+                throw new RuntimeException('Destination contains data.');
+            }
+        }
+        foreach ($tables as $table) {
+            $columns = Schema::getColumnListing($table);
+            $count = 0;
+            foreach ($source->query('SELECT * FROM "'.$table.'"', PDO::FETCH_ASSOC) as $row) {
+                if (array_diff(array_keys($row), $columns)) {
+                    throw new RuntimeException('Unexpected columns.');
+                }
+                if ($table === 'user_app_states') {
+                    $snapshot = json_decode($row['state_json'], true, 512, JSON_THROW_ON_ERROR);
+                    $row['state_json'] = json_encode(MemberProgress::preferences($snapshot), JSON_THROW_ON_ERROR);
+                }
+                DB::table($table)->insert($row);
+                $count++;
+            }
+            if (DB::table($table)->count() !== $count) {
+                throw new RuntimeException('Count mismatch.');
+            }
+            $this->line($table.' '.$count);
+        }
+        if ($this->option('commit')) {
+            DB::commit();
+            $this->info('Import committed.');
+        } else {
+            DB::rollBack();
+            $this->info('Dry run passed. Destination unchanged.');
+        }
+    } catch (Throwable $e) {
+        DB::rollBack();
+        $this->error('Import stopped at '.$table.'. Destination unchanged. Check schema, values and empty target. Code '.$e->getCode());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Check a SQLite snapshot against an empty PostgreSQL database. Pass --commit to import.');

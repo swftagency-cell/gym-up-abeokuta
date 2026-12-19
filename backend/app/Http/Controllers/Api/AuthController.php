@@ -14,9 +14,11 @@ use App\Support\Audit;
 use App\Support\Camel;
 use App\Support\CurrentUser;
 use App\Support\Lagos;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 
 class AuthController extends Controller
 {
@@ -49,7 +51,7 @@ class AuthController extends Controller
             ->orderByDesc('achieved_at')
             ->get();
 
-        $demoAccounts = User::whereIn('email', config('gymup.demo_accounts', []))
+        $demoAccounts = User::whereIn('email', config('gymup.show_demo_roster') ? config('gymup.demo_accounts') : [])
             ->orderBy('role')
             ->get(['id', 'email', 'display_name', 'role']);
 
@@ -108,13 +110,13 @@ class AuthController extends Controller
         $email = strtolower(trim($validated['email']));
         $user = User::where('email', $email)->first();
 
-        if (! $user) {
-            return response()->json(['error' => 'Account not found.'], 401);
+        if (! $user || CurrentUser::reserved($email)) {
+            return response()->json(['error' => 'Invalid email or password.'], 401);
         }
 
         if (
             ! empty($validated['demoSwitch'])
-            && config('gymup.show_demo_roster', true)
+            && config('gymup.show_demo_roster', false)
             && in_array($email, config('gymup.demo_accounts', []), true)
         ) {
             Audit::log($user->id, 'DEMO_ROLE_SWITCH', 'USER', $user->id, ['role' => $user->role]);
@@ -137,7 +139,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:10', 'max:72'],
             'displayName' => ['required', 'string', 'min:2', 'max:60'],
             'area' => ['nullable', 'string', 'max:80'],
             'primaryGoal' => ['nullable', 'string', 'max:120'],
@@ -154,7 +156,7 @@ class AuthController extends Controller
         }
 
         $email = strtolower(trim($validated['email']));
-        if (User::where('email', $email)->exists()) {
+        if (CurrentUser::reserved($email) || User::where('email', $email)->exists()) {
             return response()->json(['error' => 'An account with that email already exists.'], 409);
         }
 
@@ -186,6 +188,35 @@ class AuthController extends Controller
         return response()
             ->json(['ok' => true, 'id' => $user->id], 201)
             ->withCookie(CurrentUser::makeCookie($user));
+    }
+
+    public function forgot(Request $request): JsonResponse
+    {
+        abort_unless(config('gymup.recovery'), 503, 'Email recovery is not available yet.');
+        $email = strtolower($request->validate(['email' => 'required|email'])['email']);
+        if (! CurrentUser::reserved($email)) {
+            ResetPassword::createUrlUsing(
+                fn ($user, $token) => rtrim(config('app.url'), '/').'/#Recover/'.rawurlencode($token).'/'.rawurlencode($user->email)
+            );
+            Password::sendResetLink(['email' => $email]);
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function recover(Request $request): JsonResponse
+    {
+        abort_unless(config('gymup.recovery'), 503);
+        $input = $request->validate(['email' => 'required|email', 'token' => 'required|string', 'password' => 'required|string|min:10|max:72|confirmed']);
+        $result = Password::reset($input, function (User $user, $password) {
+            $user->password = $password;
+            $user->session_version++;
+            $user->save();
+        });
+
+        return $result === Password::PASSWORD_RESET
+            ? response()->json(['ok' => true])->withCookie(CurrentUser::expireCookie())
+            : response()->json(['error' => 'This link is invalid or expired. Request a new link.'], 422);
     }
 
     public function logout(): JsonResponse

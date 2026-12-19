@@ -33,7 +33,7 @@ class StaffController extends Controller
             return response()->json(['error' => 'Forbidden: Gym Staff role required.'], 403);
         }
 
-        $gymId = $user->staff_gym_id ?? Gym::orderBy('name')->value('id');
+        $gymId = $user->staff_gym_id ?? ($user->role === 'OPERATOR' ? Gym::orderBy('name')->value('id') : null);
         if (! $gymId) {
             return response()->json(['error' => 'No assigned gym found.'], 404);
         }
@@ -73,7 +73,7 @@ class StaffController extends Controller
             return response()->json(['error' => 'Forbidden'], 403);
         }
 
-        $gymId = $user->staff_gym_id ?? Gym::orderBy('name')->value('id');
+        $gymId = $user->staff_gym_id ?? ($user->role === 'OPERATOR' ? Gym::orderBy('name')->value('id') : null);
         if (! $gymId) {
             return response()->json(['error' => 'No assigned gym.'], 404);
         }

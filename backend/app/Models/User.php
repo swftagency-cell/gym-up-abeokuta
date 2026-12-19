@@ -10,11 +10,11 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
 {
-    use HasUlids;
+    use HasUlids, \Illuminate\Notifications\Notifiable;
 
     protected $guarded = [];
 
-    protected $hidden = ['password'];
+    protected $hidden = ['password','session_version'];
 
     protected function casts(): array
     {

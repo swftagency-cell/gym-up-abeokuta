@@ -1,0 +1,23 @@
+# Gym Up for iPhone
+
+Development project for iOS 16 and later. The app opens the existing Gym Up dashboard in a WKWebView and adds a native, read-only HealthKit connection. It needs the hosted dashboard and an internet connection. This is source code, not a signed installation or App Store release.
+
+## Build and install
+
+1. Use a Mac with full Xcode and an installed iOS SDK. Open GymUp.xcodeproj.
+2. In the GymUp target under Signing & Capabilities, choose your Apple Developer team, change the bundle ID to an available identifier for that team and confirm the HealthKit capability and signing profile. The app only requests read access.
+3. Select a physical iPhone with Health data as the destination and run. On the dashboard, open Apple Health and tap Connect Apple Health. Select the metrics you want to allow. Refresh by reopening the app or using Manage connection.
+4. Before inviting testers, verify on a device and distribute through a signed build with your own developer account.
+
+## What to verify on the phone
+
+- Allow only steps. Compare the day and week against Health, including a day with Watch and phone records. Denied or unavailable metrics should remain empty.
+- Grant additional types from Health. Switch back to Gym Up, test a day boundary and confirm the latest body mass uses the preferred display units. Manual weight entries have priority.
+- Disconnect in Gym Up and relaunch. Confirm no automatic reading occurs. Revoke access in the Health app to remove system permission too.
+- Test the food camera, App Switcher privacy cover, offline retry, sign-in redirects and sign-out. The native WebView has a separate cookie and storage container from Safari. Local goals, imported files, workouts and meals do not move across containers automatically.
+- No background delivery or HealthKit writes are requested. The app refreshes on foreground, uses the last 90 calendar days and does not treat the permission prompt's completion as proof of read authorization.
+- Live readings are delivered only to the hosted Gym Up dashboard's main frame and kept in memory. Protect the deployment and review all web scripts before distributing updates. No live HealthKit readings are sent to the Gym Up database by this implementation. A web export imported manually remains stored in that browser until removed.
+
+## Verification boundary
+
+The Swift source was syntax parsed. Project and entitlement property lists were linted. The web interface was tested with synthetic imports and simulated bridge events. Full compilation, device signing and native HealthKit operation still require Xcode and a test iPhone.

@@ -5,14 +5,18 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ConsentRecord;
 use App\Models\Entitlement;
+use App\Models\HubMember;
+use App\Models\HubOrder;
 use App\Models\MealLog;
 use App\Models\Milestone;
 use App\Models\Order;
+use App\Models\UserAppState;
 use App\Models\WorkoutSession;
 use App\Models\XpEntry;
 use App\Support\Audit;
 use App\Support\Camel;
 use App\Support\CurrentUser;
+use App\Support\MemberProgress;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -102,7 +106,17 @@ class AccountController extends Controller
 
         Audit::log($user->id, 'DATA_EXPORT_DOWNLOADED', 'USER', $user->id);
 
+        $memberId = HubMember::where('user_id', $user->id)->value('id');
         $payload = Camel::keys([
+            'preferences' => MemberProgress::preferences(UserAppState::where('user_id', $user->id)->first()?->state_json ?? []),
+            'marketplace_orders' => $memberId ? HubOrder::where('buyer', $memberId)->orWhere('seller', $memberId)->get()->map(function ($order) use ($memberId) {
+                if ($order->buyer === $memberId && $order->status !== 'Released') {
+                    $order->content = null;
+                }
+
+                return $order->toArray();
+            })->all() : [],
+            'visits' => $user->visitRequests()->get()->toArray(),
             'exported_at' => now()->toISOString(),
             'timezone' => 'Africa/Lagos',
             'backend' => 'laravel-php',

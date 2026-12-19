@@ -220,3 +220,8 @@ select {
   -moz-appearance: none;
   appearance: none;
 }
+#syncNotice{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:#242420;color:#fff;border-radius:24px;padding:12px 18px;z-index:20;font-size:13px;white-space:nowrap;box-shadow:0 5px 30px #0002}
+#cloudStatus{color:#58645a}
+.visionChoice{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:#f6f6f4;margin:12px 0;font-weight:700}
+.visionChoice input{width:20px;height:20px;accent-color:#ff5000;flex-shrink:0;margin:0}
+.visionChoice small{display:block;font-weight:500;line-height:1.5;margin-top:4px}

@@ -72,18 +72,14 @@ class NutritionScanner
         }
 
         if ($matched->isEmpty()) {
-            $defaults = [
-                'Jollof Rice (Party Style)',
-                'Grilled Chicken Thigh / Drumstick',
-                'Fried Plantain (Dodo)',
-            ];
-            $matched = $allFoods->filter(fn (FoodItem $f) => in_array($f->name, $defaults, true))->values();
+            return ['mode'=>'NO_MATCH','confidence'=>'UNKNOWN','items'=>[],
+                'disclaimer'=>'No reliable match. Choose a dish and portion manually.'];
         }
 
         return [
             'mode' => 'LOCAL_FALLBACK',
             'confidence' => 'ESTIMATE',
-            'disclaimer' => 'PHP Smart Estimator active (add GEMINI_API_KEY in backend/.env for live AI photo vision). Please review and adjust items & local portions below before saving.',
+            'disclaimer' => 'Based on your description. Check each portion before logging.',
             'detectedSummary' => $hint !== ''
                 ? "Matched \"{$mealHint}\" against Gym Up's reviewed Nigerian Food Library."
                 : 'Prepared an editable Nigerian meal draft from your photo — tap items or portions to customize.',
