@@ -80,3 +80,26 @@ Artisan::command('gymup:import-snapshot {file} {--commit}', function () {
 
     return 0;
 })->purpose('Check a SQLite snapshot against an empty PostgreSQL database. Pass --commit to import.');
+
+Artisan::command('gymup:check-runtime', function () {
+    try {
+        if (DB::connection()->getDriverName() !== 'pgsql' || DB::scalar('select current_schema()') !== 'gymup') {
+            throw new RuntimeException('Wrong target');
+        }
+        $local = collect(glob(database_path('migrations/*.php')))->map(fn ($path) => basename($path, '.php'));
+        if ($local->diff(DB::table('migrations')->pluck('migration'))->isNotEmpty()) {
+            throw new RuntimeException('Pending schema changes');
+        }
+        if ((int) DB::scalar("select count(*) from pg_tables where schemaname='gymup' and rowsecurity") < 43 ||
+            ! DB::table('food_items')->exists() ||
+            ! DB::scalar("select has_table_privilege(current_user,'gymup.users','insert')") ||
+            DB::scalar("select has_schema_privilege(current_user,'gymup','create')")) {
+            throw new RuntimeException('Unexpected privileges or empty catalogue');
+        }
+        $this->info('Gym Up database ready.');
+        return 0;
+    } catch (Throwable $e) {
+        $this->error('Gym Up database check failed. Verify the session pooler, runtime role, schema and migration history.');
+        return 1;
+    }
+})->purpose('Check the private PostgreSQL schema before starting the web service');

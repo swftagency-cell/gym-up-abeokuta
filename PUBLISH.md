@@ -1,6 +1,14 @@
 # Gym Up · Staging and migration checklist
 
-**Hold the current Render deployment until data preservation is resolved.** The existing service uses local SQLite. A restart, spin-down, environment change or deploy can lose that database. [Render documents free service limits and shell availability](https://render.com/docs/free).
+## Gym Up on Render and Supabase
+
+The owner approved a clean start for the Abeokuta pilot. The SQLite records were disposable. The only seeded content is the food catalogue. The recovery instructions below apply to future imports into a separate empty database.
+
+The Render service uses the Supabase session pooler on port 5432 with TLS. Set `DATABASE_URL` privately in Render using the project-specific pooler host and the `gymup_app` role with the project reference appended to the username. Keep `DB_SCHEMA=gymup`, `DB_CONNECTION=pgsql` and `DB_SSLMODE=require`. Keep the application key and session secret stable across releases.
+
+The Supabase migration history holds the private schema and indexes. Apply future schema changes with a separate administrative identity before deploying compatible code. Update Laravel migration history, row policies and role grants together. The application role cannot create tables. Startup runs `php artisan gymup:check-runtime` instead of changing this database.
+
+After a deploy, check that `/api/health` returns HTTP 200, `ok=true` and `storage=pgsql`. Confirm the public feed and member sync. For rollback use a compatible release that understands the private schema. Do not start the original SQLite release against this database. Rehearse encrypted backups and restoration before onboarding real members.
 
 ## 1. Preserve the current service
 
@@ -13,7 +21,7 @@
 
 Provision an empty PostgreSQL database and a separate staging deployment with automatic deployment off. Keep email, real payments and real member traffic disabled. Set DATABASE_URL in the Docker runtime or DB_URL for a standalone Laravel CLI. Use DB_CONNECTION=pgsql and encrypted transport to the provider. Provision APP_KEY and GYMUP_SESSION_SECRET separately for each environment. Set APP_URL to the correct HTTPS origin.
 
-The importer needs a migrated, empty target. Run these commands from backend in a private administrative environment before starting the normal web container. The container seeds a food catalogue at startup. Use an empty destination for each restore.
+The importer needs a migrated, empty target. Run these commands from backend in a private administrative environment before starting the normal web container. The standard migration-enabled container seeds the food catalogue at startup. The private Supabase schema already includes it. Use an empty destination for each restore.
 
     php artisan migrate --force
     php artisan gymup:import-snapshot /private/location/backup.sqlite

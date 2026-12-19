@@ -225,3 +225,7 @@ select {
 .visionChoice{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;background:#f6f6f4;margin:12px 0;font-weight:700}
 .visionChoice input{width:20px;height:20px;accent-color:#ff5000;flex-shrink:0;margin:0}
 .visionChoice small{display:block;font-weight:500;line-height:1.5;margin-top:4px}
+.firstListing{margin-bottom:22px}
+.firstListing>div{width:100%}
+.firstListing p{max-width:min(47%,370px);line-height:1.5}
+@media(max-width:550px){.firstListing p{font-size:.81rem;max-width:56%}.firstListing{padding:24px 20px}.firstListing .tag{font-size:10px}}

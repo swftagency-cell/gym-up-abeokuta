@@ -15,14 +15,18 @@ use App\Http\Controllers\Api\TestCheckoutController;
 use App\Http\Controllers\Api\WorkoutController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', fn () => response()->json([
-    'ok' => true,
-    'service' => 'gym-up-php-backend',
-    'framework' => 'Laravel '.app()->version(),
-    'php' => PHP_VERSION,
-    'timezone' => 'Africa/Lagos',
-    'geminiConfigured' => trim((string) config('gymup.gemini_api_key', '')) !== '',
-]));
+Route::get('/health', function () {
+    $ready = \Illuminate\Support\Facades\DB::table('food_items')->exists();
+    return response()->json([
+        'ok' => $ready,
+        'storage' => config('database.default'),
+        'service' => 'gym-up-php-backend',
+        'framework' => 'Laravel '.app()->version(),
+        'php' => PHP_VERSION,
+        'timezone' => 'Africa/Lagos',
+        'geminiConfigured' => trim((string) config('gymup.gemini_api_key', '')) !== '',
+    ], $ready ? 200 : 503);
+});
 
 // ChatGPT UI Hub, Marketplace, Community, Pictures & Personal State Sync
 Route::get('/feed', [ChatGptHubController::class, 'feed']);

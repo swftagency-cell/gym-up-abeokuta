@@ -1,4 +1,4 @@
-# Gym Up member deployment. Use an external PostgreSQL service. Import a verified backup before cutover.
+# Gym Up member deployment. Use an external PostgreSQL service. The private schema is provisioned separately.
 services:
   - type: web
     name: gym-up-abeokuta
@@ -25,6 +25,8 @@ services:
         value: "https://gym-up-abeokuta.onrender.com"
       - key: DB_CONNECTION
         value: "pgsql"
+      - key: DB_SCHEMA
+        value: gymup
       - key: DATABASE_URL
         sync: false
       - key: DB_SSLMODE

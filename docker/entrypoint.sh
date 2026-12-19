@@ -57,8 +57,13 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
 fi
 
 php artisan config:clear
-php artisan migrate --force --no-interaction
-php artisan db:seed --class=FoodCatalogueSeeder --force --no-interaction
+if [[ "${DB_SCHEMA:-}" == gymup ]]; then
+  # The Supabase application role may use its own tables but cannot change the schema.
+  php artisan gymup:check-runtime --no-interaction
+else
+  php artisan migrate --force --no-interaction
+  php artisan db:seed --class=FoodCatalogueSeeder --force --no-interaction
+fi
 
 # Bake all resolved env vars into Laravel's config cache so PHP-FPM workers read them reliably
 php artisan config:cache

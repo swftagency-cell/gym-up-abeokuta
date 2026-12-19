@@ -85,7 +85,7 @@ function challenge(){
 }
 function nearby(){
  const g=gymList()[0]
- if(!g)return '<div class="card nearby"><h2>Gyms nearby</h2>'+note('Local partners will appear here after verification.')+btn('nav:Discover','Explore gyms','pill')+'</div>'
+ if(!g)return '<div class="card nearby"><div class="between"><h2>Gyms nearby</h2></div>'+btn('nav:Discover',photo('gym0')+'<span><strong>Abeokuta</strong><small>Partner gyms coming soon</small></span>','local')+'</div>'
  return `<div class="card nearby"><div class="between"><h2>Gyms nearby</h2>${btn('nav:Discover','View all','text')}</div><button type="button" class="local" data-do="gym:0">${photo(g.pic||'gym0')}<span><strong>${escapeHTML(g.name)}</strong><small>${I('MapPin',15)} ${escapeHTML(g.area)}, Abeokuta</small></span></button></div>`
 }
 
@@ -119,6 +119,7 @@ function gymBookingFor(g,i){
 }
 function discover(){
  const allGyms=gymList()
+ if(!allGyms.length)return head(I('MapPin',16)+'Abeokuta, Nigeria','Discover gyms')+'<section class="campaign firstListing">'+photo('gym0')+'<div><div class="tag">Gym directory</div><h2>Train nearby</h2><p>Local gyms will appear here once verified. In the meantime, choose a workout you can do anywhere.</p>'+btn('nav:Workouts','Browse workouts','primary orange')+'</div></section>'
  return head(I('MapPin',16)+'Abeokuta, Nigeria','Discover gyms',btn('saved',I('Bookmark',18,displaySaved)+'Saved','primary '+(displaySaved?'orange':''),'Saved gyms'))+
  `<div class="filters">${['All','Strength','Cardio','Classes'].map(t=>btn('filter:'+t,t,t===gymFilter?'active':'')).join('')}</div><section class="three">${allGyms.map((g,i)=>{
   if((gymFilter!=='All'&&gymFilter!==g.type)||(displaySaved&&!state.saved.includes(i)))return ''

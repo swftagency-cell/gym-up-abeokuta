@@ -25,6 +25,16 @@ class MemberPilotTest extends TestCase
         $this->seed();
     }
 
+    public function test_health_requires_a_populated_food_catalogue(): void
+    {
+        $this->getJson('/api/health')->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('storage', config('database.default'));
+
+        \Illuminate\Support\Facades\DB::table('food_items')->delete();
+        $this->getJson('/api/health')->assertStatus(503)->assertJsonPath('ok', false);
+    }
+
     private function asMember($email = 'femi@gymup.ng'): User
     {
         $member = User::whereEmail($email)->firstOrFail();
