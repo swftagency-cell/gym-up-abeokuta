@@ -104,6 +104,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['nullable', 'string'],
+            'remember' => ['sometimes', 'boolean'],
             'demoSwitch' => ['nullable', 'boolean'],
         ]);
 
@@ -123,7 +124,7 @@ class AuthController extends Controller
 
             return response()
                 ->json(['ok' => true, 'role' => $user->role, 'displayName' => $user->display_name])
-                ->withCookie(CurrentUser::makeCookie($user));
+                ->withCookie(CurrentUser::makeCookie($user, $request->boolean('remember')));
         }
 
         if (empty($validated['password']) || ! Hash::check($validated['password'], $user->password)) {
@@ -132,7 +133,7 @@ class AuthController extends Controller
 
         return response()
             ->json(['ok' => true, 'role' => $user->role, 'displayName' => $user->display_name])
-            ->withCookie(CurrentUser::makeCookie($user));
+            ->withCookie(CurrentUser::makeCookie($user, $request->boolean('remember')));
     }
 
     public function register(Request $request): JsonResponse
@@ -145,6 +146,7 @@ class AuthController extends Controller
             'primaryGoal' => ['nullable', 'string', 'max:120'],
             'weeklySessionGoal' => ['nullable', 'integer', 'min:1', 'max:7'],
             'dailyCalorieGoal' => ['nullable', 'integer', 'min:1000', 'max:6000'],
+            'remember' => ['sometimes', 'boolean'],
             'isAdultConfirmed' => ['required', 'boolean'],
             'marketingConsent' => ['nullable', 'boolean'],
         ]);
@@ -187,7 +189,7 @@ class AuthController extends Controller
 
         return response()
             ->json(['ok' => true, 'id' => $user->id], 201)
-            ->withCookie(CurrentUser::makeCookie($user));
+            ->withCookie(CurrentUser::makeCookie($user, $request->boolean('remember')));
     }
 
     public function forgot(Request $request): JsonResponse
