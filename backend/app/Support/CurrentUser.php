@@ -49,23 +49,22 @@ class CurrentUser
         return ! config('gymup.show_demo_roster') && in_array(strtolower($email), config('gymup.demo_accounts'), true);
     }
 
-    public static function makeCookie(User $user): Cookie
+    public static function makeCookie(User $user, bool $remember = false): Cookie
     {
+        $expires = $remember ? now()->addDays((int) config('gymup.session_days', 14)) : now()->addHours(12);
         $token = SessionToken::sign([
             'userId' => $user->id,
             'version' => (int) $user->session_version,
-            'expires' => now()->addDays(config('gymup.session_days'))->timestamp,
+            'expires' => $expires->timestamp,
             'role' => $user->role,
         ]);
 
-        $days = (int) config('gymup.session_days', 14);
-
-        $isSecure = app()->bound('request') && request()->isSecure();
+        $isSecure = app()->environment('production') || (app()->bound('request') && request()->isSecure());
 
         return Cookie::create(
             name: (string) config('gymup.session_cookie', 'gymup_session'),
             value: $token,
-            expire: time() + ($days * 86400),
+            expire: $remember ? $expires->timestamp : 0,
             path: '/',
             secure: $isSecure,
             httpOnly: true,
@@ -76,7 +75,7 @@ class CurrentUser
 
     public static function expireCookie(): Cookie
     {
-        $isSecure = app()->bound('request') && request()->isSecure();
+        $isSecure = app()->environment('production') || (app()->bound('request') && request()->isSecure());
 
         return Cookie::create(
             name: (string) config('gymup.session_cookie', 'gymup_session'),
