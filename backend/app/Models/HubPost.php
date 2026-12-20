@@ -16,6 +16,7 @@ class HubPost extends Model
     {
         return [
             'is_hidden' => 'boolean',
+            'progress' => 'array',
         ];
     }
 }

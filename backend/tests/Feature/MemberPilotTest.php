@@ -62,6 +62,37 @@ class MemberPilotTest extends TestCase
             ->assertOk()->getCookie('gymup_session', false)->getExpiresTime());
     }
 
+    public function test_discovery_keeps_gym_location_and_price_truthful(): void
+    {
+        $gym = \App\Models\Gym::firstOrFail();
+        $gym->update(['locality'=>'Lekki, Lagos', 'area'=>'Lekki']);
+        $gym->plans()->update(['is_active'=>false]);
+        $get = fn () => collect($this->getJson('/api/feed')->assertOk()->json('gyms'))->firstWhere('id', $gym->id);
+        $this->assertSame('Lekki, Lagos', $get()['locality']);
+        $this->assertNull($get()['price']);
+        $gym->plans()->create(['name'=>'Day pass','duration_days'=>1,'price_kobo'=>150000,'is_active'=>true]);
+        $this->assertSame(1500, $get()['price']);
+        $this->assertSame(1, $get()['passDays']);
+    }
+
+    public function test_location_survives_edits_and_digital_plans_clear_fulfilment(): void
+    {
+        $this->asMember();
+        $listing = ['op'=>'item','title'=>'Training bands','category'=>'Accessories','price'=>1000,
+            'description'=>'Complete band set','terms'=>'Meet at studio','stock'=>3];
+        $id = $this->postJson('/api/update', $listing + ['pickupArea'=>'Yaba, Lagos', 'shipsNationwide'=>true])->assertOk()->json('id');
+        $listing['id'] = $id;
+        $this->postJson('/api/update', $listing)->assertOk();
+        $get = fn () => collect($this->getJson('/api/feed')->assertOk()->json('items'))->firstWhere('id', $id);
+        $this->assertSame('Yaba, Lagos', $get()['pickupArea']);
+        $this->assertTrue($get()['shipsNationwide']);
+        $this->postJson('/api/update', $listing + ['pickupArea'=>str_repeat('x',121)])->assertUnprocessable();
+        $listing['category'] = 'Plans';
+        $this->postJson('/api/update', $listing)->assertOk();
+        $this->assertNull($get()['pickupArea']);
+        $this->assertFalse($get()['shipsNationwide']);
+    }
+
     public function test_new_seller_publishes_to_another_account_without_exposing_paid_steps(): void
     {
         $this->asMember('staff@olumostrength.ng');
@@ -177,5 +208,97 @@ class MemberPilotTest extends TestCase
                 $this->postJson('/api/update',['op' => 'status', 'id' => $order->id, 'status' => 'Collected'])->assertOk();
             }
         }
+    }
+
+    public function test_completed_sets_are_private_and_round_trip_on_retry(): void
+    {
+        $this->asMember();
+        $sets = [
+            ['exercise' => 'Bench press', 'kg' => 25.5, 'reps' => 10],
+            ['exercise' => 'Bench press', 'kg' => 30, 'reps' => 8],
+            ['exercise' => 'Easy jog', 'seconds' => 80],
+        ];
+        $body = ['title' => 'Session', 'durationMin' => 23, 'setLog' => $sets, 'clientIdempotencyKey' => 'retry-sets'];
+        $id = $this->postJson('/api/workouts', $body)->assertCreated()->assertJsonPath('workout.setLog', $sets)->json('workout.id');
+        $this->postJson('/api/workouts', $body)->assertJsonPath('deduplicated', true);
+        $rows = collect($this->getJson('/api/feed')->json('savedState.workouts'))->where('serverId', $id);
+        $this->assertCount(1, $rows);
+        $this->assertSame($sets, $rows->first()['setLog']);
+        $this->asMember('ada@gymup.ng');
+        $this->getJson('/api/workouts')->assertOk()->assertJsonMissing(['id' => $id]);
+        $this->getJson('/api/feed')->assertOk()->assertJsonMissing(['serverId' => $id]);
+    }
+
+    public function test_invalid_set_rows_are_rejected(): void
+    {
+        $this->asMember();
+        foreach ([[], ['kg' => -1, 'reps' => 2], ['seconds' => 0], ['reps' => 2.5],
+            ['seconds' => 3, 'reps' => 4], ['seconds' => 4, 'kg' => 20], ['reps' => 1, 'extra' => 'no']] as $row) {
+            $this->postJson('/api/workouts', ['title' => 'Session', 'durationMin' => 1,
+                'setLog' => [['exercise' => 'Squat'] + $row]])->assertUnprocessable();
+        }
+    }
+
+    public function test_community_follows_are_persistent_and_mutes_are_private(): void
+    {
+        $this->asMember();
+        $link = ['op' => 'link', 'kind' => 'follow', 'id' => 'ada', 'on' => true];
+        $this->postJson('/api/update', array_replace($link, ['id' => 'femi']))->assertUnprocessable();
+        $this->postJson('/api/update', array_replace($link, ['id' => 'unknown']))->assertNotFound();
+        $this->postJson('/api/update', $link)->assertOk();
+        $this->postJson('/api/update', $link)->assertOk();
+        $this->postJson('/api/update', array_replace($link, ['kind' => 'mute', 'id' => 'wale']))->assertOk();
+        $this->assertSame(1, \App\Models\HubLink::where(['owner'=>'femi','target'=>'ada','kind'=>'follow'])->count());
+        $this->asMember('ada@gymup.ng');
+        $this->postJson('/api/update', ['op'=>'member','role'=>'Coach','name'=>'Ada Okafor','specialty'=>'Strength'])->assertOk();
+        $feed = $this->getJson('/api/feed')->assertOk()->json();
+        $ada = collect($feed['members'])->firstWhere('id', 'ada');
+        $this->assertSame('Strength', $ada['specialty']);
+        $this->assertGreaterThan(0, $ada['followers']);
+        $this->assertTrue(collect($feed['links'])->contains(fn ($l) => $l['owner']==='femi' && $l['kind']==='follow'));
+        $this->assertFalse(collect($feed['links'])->contains('kind','mute'));
+        $this->asMember();
+        $this->postJson('/api/update', array_replace($link, ['on' => false]))->assertOk();
+        $this->assertDatabaseMissing('hub_links',['owner'=>'femi','target'=>'ada','kind'=>'follow']);
+    }
+
+    public function test_public_progress_requires_a_matching_private_workout_and_only_shares_summary(): void
+    {
+        $this->asMember();
+        $id = $this->postJson('/api/workouts', ['title'=>'Pull day','durationMin'=>34,'note'=>'Private workout',
+            'setLog'=>[['exercise'=>'Bench press','kg'=>80,'reps'=>5]]])->assertCreated()->json('workout.id');
+        $summary = ['title'=>'Pull day','minutes'=>34,'category'=>'Strength'];
+        $body = ['op'=>'post','body'=>'New best!','workoutId'=>$id,'progressPreview'=>$summary];
+        $this->postJson('/api/update', array_replace_recursive($body, ['progressPreview'=>['minutes'=>4]]))->assertUnprocessable();
+        $this->asMember('ada@gymup.ng');
+        $this->postJson('/api/update', $body)->assertNotFound();
+        $this->asMember();
+        $post = $this->postJson('/api/update', $body)->assertOk()->json('id');
+        $this->asMember('ada@gymup.ng');
+        $this->postJson('/api/update',['op'=>'link','id'=>$post,'kind'=>'heart','on'=>true])->assertOk();
+        $this->postJson('/api/update',['op'=>'reply','id'=>$post,'body'=>'Keep going!'])->assertOk();
+        $data = $this->getJson('/api/feed')->assertOk()->json();
+        $shared = collect($data['posts'])->firstWhere('id',$post);
+        $this->assertEquals(['kind'=>'workout']+$summary, $shared['progress']);
+        $this->assertSame(1, $shared['hearts']);
+        $this->assertStringNotContainsString($id,json_encode($data));
+        $this->assertStringNotContainsString('Private workout',json_encode($data));
+        $this->postJson('/api/update',['op'=>'delete','id'=>$post])->assertForbidden();
+        $this->asMember();
+        $this->postJson('/api/update',['op'=>'delete','id'=>$post])->assertOk();
+        $this->assertDatabaseMissing('hub_comments',['post_id'=>$post]);
+        $this->assertDatabaseMissing('hub_links',['target'=>$post]);
+    }
+
+    public function test_weekly_share_requires_review_of_current_totals(): void
+    {
+        $account = $this->asMember();
+        $this->postJson('/api/workouts',['title'=>'Run','durationMin'=>25])->assertCreated();
+        $body = ['op'=>'post','body'=>'My week','weekPreview'=>['sessions'=>0,'minutes'=>0]];
+        $this->postJson('/api/update',$body)->assertUnprocessable();
+        $recent = $account->workouts()->where('performed_at','>=',\App\Support\Lagos::dayBounds()['start']->subDays(6))->get();
+        $body['weekPreview'] = ['sessions'=>$recent->count(),'minutes'=>$recent->sum('duration_min')];
+        $id = $this->postJson('/api/update',$body)->assertOk()->json('id');
+        $this->assertEquals(['kind'=>'week']+$body['weekPreview'], \App\Models\HubPost::find($id)->progress);
     }
 }

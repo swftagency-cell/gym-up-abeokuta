@@ -16,6 +16,7 @@ class WorkoutSession extends Model
     protected function casts(): array
     {
         return [
+            'set_log' => 'array',
             'duration_min' => 'integer',
             'performed_at' => 'datetime',
         ];

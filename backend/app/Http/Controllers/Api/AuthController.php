@@ -168,7 +168,7 @@ class AuthController extends Controller
             'email' => $email,
             'password' => $validated['password'],
             'display_name' => trim($validated['displayName']),
-            'area' => trim($validated['area'] ?? 'Kuto, Abeokuta'),
+            'area' => trim($validated['area'] ?? ''),
             'primary_goal' => trim($validated['primaryGoal'] ?? 'Build consistent training habits'),
             'weekly_session_goal' => (int) ($validated['weeklySessionGoal'] ?? 3),
             'daily_calorie_goal' => $validated['dailyCalorieGoal'] ?? null,

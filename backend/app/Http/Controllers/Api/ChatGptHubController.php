@@ -19,6 +19,8 @@ use App\Models\ModerationReport;
 use App\Models\User;
 use App\Models\VisitRequest;
 use App\Support\Audit;
+use App\Support\Lagos;
+use Illuminate\Validation\ValidationException;
 use App\Support\CurrentUser;
 use App\Support\MemberProgress;
 use Illuminate\Http\JsonResponse;
@@ -43,23 +45,38 @@ class ChatGptHubController extends Controller
         $myMember = $signed ? HubMember::where('user_id', $user->id)->first() : null;
         $meId = $myMember?->id;
 
+        // Return counts, not the full graph of every member's interactions.
+        $follows = HubLink::where('kind', 'follow');
+        $followers = (clone $follows)->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total', 'target');
+        $following = (clone $follows)->selectRaw('owner, count(*) as total')->groupBy('owner')->pluck('total', 'owner');
         $members = HubMember::orderBy('created_at')->get()->map(fn (HubMember $m) => [
             'id' => $m->id,
             'name' => $m->name,
             'role' => $m->role,
             'bio' => $m->bio ?? '',
+            'specialty' => $m->specialty,
+            'followers' => (int) ($followers[$m->id] ?? 0),
+            'following' => (int) ($following[$m->id] ?? 0),
             'pic' => $m->pic,
             'photo' => $m->photo,
         ])->values()->all();
 
-        $posts = HubPost::where('is_hidden', false)
-            ->orderByDesc('created_at')
-            ->limit(80)
-            ->get()
-            ->map(fn (HubPost $p) => [
+        $visible = HubPost::where('is_hidden', false)->orderByDesc('created_at')->orderByDesc('id');
+        $rows = (clone $visible)->limit(80)->get();
+        if ($meId) {
+            // Keep quieter accounts visible even after the main feed fills up.
+            $targets = (clone $follows)->where('owner', $meId)->pluck('target')->push($meId);
+            $rows = $rows->merge((clone $visible)->whereIn('owner', $targets)->limit(80)->get());
+        }
+        $rows = $rows->merge((clone $visible)->whereNotNull('progress')->limit(40)->get())->sortByDesc('created_at');
+        $hearts = HubLink::where('kind', 'heart')->whereIn('target', $rows->modelKeys())
+            ->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total', 'target');
+        $posts = $rows->map(fn (HubPost $p) => [
                 'id' => $p->id,
                 'owner' => $p->owner,
                 'body' => $p->body,
+                'progress' => $p->progress,
+                'hearts' => (int) ($hearts[$p->id] ?? 0),
                 'listing' => $p->listing,
                 'pic' => $p->pic,
                 'photo' => $p->photo,
@@ -90,14 +107,15 @@ class ChatGptHubController extends Controller
                     // Protect private digital training plan content until purchased & Released!
                     'content' => ($isOwner || $isAdmin) ? $item->content : null,
                     'stock' => $item->stock,
+                    'pickupArea' => $item->pickup_area,
+                    'shipsNationwide' => (bool) $item->ships_nationwide,
                     'status' => $item->status,
                     'created' => $item->created_at?->getTimestampMs() ?? (time() * 1000),
                 ];
             })->values()->all();
 
-        $comments = HubComment::orderBy('created_at')
-            ->limit(250)
-            ->get()
+        $comments = HubComment::whereIn('post_id', $rows->modelKeys())
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(1000)->get()->reverse()
             ->map(fn (HubComment $c) => [
                 'id' => $c->id,
                 'post' => $c->post_id,
@@ -106,14 +124,16 @@ class ChatGptHubController extends Controller
                 'created' => $c->created_at?->getTimestampMs() ?? (time() * 1000),
             ])->values()->all();
 
-        $links = HubLink::whereIn('kind', ['follow', 'heart', 'mute'])
+        $links = $meId ? HubLink::whereIn('kind', ['follow', 'heart', 'mute'])
+            ->where(fn ($q) => $q->where('owner', $meId)
+                ->orWhere(fn ($f) => $f->where('kind', 'follow')->where('target', $meId)))
             ->get()
             ->map(fn (HubLink $l) => [
                 'id' => $l->id,
                 'owner' => $l->owner,
                 'target' => $l->target,
                 'kind' => $l->kind,
-            ])->values()->all();
+            ])->values()->all() : [];
 
         $hidden = $meId
             ? HubLink::where('owner', $meId)->where('kind', 'hide')->pluck('target')->values()->all()
@@ -165,22 +185,10 @@ class ChatGptHubController extends Controller
             }
         }
 
-        // Dynamic Abeokuta gyms from PHP DB formatted cleanly for the UI
-        // Order signature UI gyms (Forge Fitness, The Movement Club, Core Athletics) first so Today & Gyms match 1:1
-        $preferredOrder = [
-            'forge-fitness-oke-ilewo' => 0,
-            'the-movement-club-ibara' => 1,
-            'core-athletics-adigbe' => 2,
-        ];
-        $sortedGyms = Gym::with('plans')
-            ->where('is_verified', true)
-            ->get()
-            ->sortBy(fn (Gym $g) => $preferredOrder[$g->slug] ?? 10)
-            ->values();
-
+        $sortedGyms = Gym::with('plans')->where('is_verified', true)->orderBy('name')->orderBy('id')->get();
         $gyms = $sortedGyms->map(function (Gym $g, int $idx) {
-            $monthlyPlan = $g->plans->first(fn ($p) => $p->duration_days >= 28) ?? $g->plans->first();
-            $priceNgn = (int) round(($monthlyPlan?->price_kobo ?? 1800000) / 100);
+            $active = $g->plans->where('is_active', true)->sortBy('price_kobo');
+            $pass = $active->first(fn ($p) => $p->duration_days >= 28 && $p->duration_days <= 31) ?? $active->first();
             $eq = is_array($g->equipment) ? implode(', ', array_slice($g->equipment, 0, 3)) : $g->description;
             // Detect category tag matching UI filters: Strength | Classes | Cardio
             $hay = strtolower($g->name.' '.$g->description.' '.$eq);
@@ -192,9 +200,12 @@ class ChatGptHubController extends Controller
                 'id' => $g->id,
                 'slug' => $g->slug,
                 'name' => $g->name,
-                'area' => str_replace(', Abeokuta', '', $g->area),
+                'area' => $g->area,
+                'locality' => $g->locality,
                 'address' => $g->address,
-                'price' => $priceNgn,
+                'price' => $pass ? $pass->price_kobo / 100 : null,
+                'passDays' => $pass?->duration_days,
+                'equipment' => $g->equipment,
                 'type' => $type,
                 'features' => $g->description,
                 'hours' => $g->opening_hours,
@@ -348,6 +359,7 @@ class ChatGptHubController extends Controller
                 'name' => ['required', 'string', 'min:2', 'max:42'],
                 'role' => ['required', Rule::in(['Member', 'Coach', 'Gym owner', 'Creator'])],
                 'bio' => ['nullable', 'string', 'max:200'],
+                'specialty' => ['nullable', Rule::in(['Strength', 'Bodybuilding', 'Running', 'Mobility', 'Nutrition', 'Calisthenics', 'General fitness'])],
                 'image' => ['nullable', 'string'],
             ]);
 
@@ -359,6 +371,7 @@ class ChatGptHubController extends Controller
                 [
                     'id' => $memberId,
                     'name' => trim($validated['name']),
+                    'specialty' => $request->exists('specialty') ? ($validated['specialty'] ?? null) : $myMember?->specialty,
                     'role' => $validated['role'],
                     'bio' => trim((string) ($validated['bio'] ?? '')),
                     'photo' => $photoId,
@@ -491,11 +504,20 @@ class ChatGptHubController extends Controller
             $validated = $request->validate([
                 'body' => ['required', 'string', 'min:1', 'max:1000'],
                 'listing' => ['nullable', 'string', 'max:40'],
+                'workoutId' => ['sometimes', 'string', 'max:40', 'required_with:progressPreview'],
+                'progressPreview' => ['required_with:workoutId', 'array:title,minutes,category'],
+                'weekPreview' => ['sometimes', 'array:sessions,minutes', 'missing_with:workoutId'],
                 'image' => ['nullable', 'string'],
             ]);
 
+            if (! empty($validated['listing']) && ! HubItem::whereKey($validated['listing'])
+                ->where('owner', $myMember->id)->where('status', 'Listed')->exists()) {
+                throw ValidationException::withMessages(['listing' => 'Select your own active listing.']);
+            }
+            $progress = $this->progressSnapshot($user, $validated);
             $photoId = $this->storePictureIfPresent($user->id, $validated['image'] ?? null);
             $post = HubPost::create([
+                'progress' => $progress,
                 'id' => strtolower((string) Str::ulid()),
                 'owner' => $myMember->id,
                 'body' => trim($validated['body']),
@@ -511,7 +533,11 @@ class ChatGptHubController extends Controller
             if ($post->owner !== $myMember->id && $user->role !== 'OPERATOR') {
                 return response()->json(['error' => 'You can only delete your own posts.'], 403);
             }
-            $post->delete();
+            DB::transaction(function () use ($post) {
+                HubComment::where('post_id', $post->id)->delete();
+                HubLink::where('kind', 'heart')->where('target', $post->id)->delete();
+                $post->delete();
+            });
 
             return response()->json(['ok' => true, 'id' => $post->id]);
         }
@@ -522,6 +548,7 @@ class ChatGptHubController extends Controller
                 'body' => ['required', 'string', 'min:1', 'max:400'],
             ]);
 
+            HubPost::where('is_hidden', false)->findOrFail($validated['id']);
             $comment = HubComment::create([
                 'post_id' => $validated['id'],
                 'owner' => $myMember->id,
@@ -571,6 +598,14 @@ class ChatGptHubController extends Controller
             ]);
 
             if ($validated['on']) {
+                if ($validated['kind'] === 'heart') {
+                    HubPost::where('is_hidden', false)->findOrFail($validated['id']);
+                } else {
+                    $target = HubMember::findOrFail($validated['id']);
+                    if ($target->is($myMember)) {
+                        throw ValidationException::withMessages(['id' => 'Choose another member.']);
+                    }
+                }
                 HubLink::firstOrCreate([
                     'owner' => $myMember->id,
                     'target' => $validated['id'],
@@ -594,6 +629,8 @@ class ChatGptHubController extends Controller
                 'title' => ['required', 'string', 'min:3', 'max:60'],
                 'price' => ['required', 'numeric', 'min:1', 'max:100000000'],
                 'stock' => ['nullable', 'numeric', 'min:1', 'max:9999'],
+                'pickupArea' => ['nullable', 'string', 'max:120'],
+                'shipsNationwide' => ['sometimes', 'boolean'],
                 'description' => ['required', 'string', 'min:12', 'max:900'],
                 'terms' => ['required', 'string', 'min:5', 'max:400'],
                 'content' => ['nullable', 'string', 'max:10000'],
@@ -617,6 +654,8 @@ class ChatGptHubController extends Controller
                     'category' => $validated['category'],
                     'title' => trim($validated['title']),
                     'price' => (int) round((float) $validated['price']),
+                    'pickup_area' => $isPlan ? null : ($request->exists('pickupArea') ? ($validated['pickupArea'] ?? null) : $existing?->pickup_area),
+                    'ships_nationwide' => !$isPlan && ($validated['shipsNationwide'] ?? $existing?->ships_nationwide ?? false),
                     'stock' => $isPlan ? null : (int) ($validated['stock'] ?? 1),
                     'description' => trim($validated['description']),
                     'terms' => trim($validated['terms']),
@@ -787,6 +826,31 @@ class ChatGptHubController extends Controller
             'Content-Type' => $pic->mime_type,
             'Cache-Control' => 'public, max-age=604800, immutable',
         ]);
+    }
+
+    // A post stores exactly the summary reviewed by its author. Never serialize
+    // a workout model, its private ID, set log, notes or account identifiers here.
+    private function progressSnapshot(User $user, array $input): ?array
+    {
+        $workouts = $user->workouts();
+        if (isset($input['workoutId'])) {
+            $row = $workouts->findOrFail($input['workoutId']);
+            $summary = ['title' => $row->title, 'minutes' => $row->duration_min, 'category' => $row->category];
+            if ($summary == $input['progressPreview']) {
+                return ['kind' => 'workout'] + $summary;
+            }
+        } elseif (isset($input['weekPreview'])) {
+            $today = Lagos::dayBounds();
+            $recent = $workouts->whereBetween('performed_at', [$today['start']->subDays(6), $today['end']])
+                ->get(['duration_min']);
+            $summary = ['sessions' => $recent->count(), 'minutes' => (int) $recent->sum('duration_min')];
+            if ($recent->isNotEmpty() && $summary == $input['weekPreview']) {
+                return ['kind' => 'week'] + $summary;
+            }
+        } else {
+            return null;
+        }
+        throw ValidationException::withMessages(['progress' => 'Your activity has changed. Refresh and review your progress before posting.']);
     }
 
     private function storePictureIfPresent(string $userId, ?string $dataUrl): ?string

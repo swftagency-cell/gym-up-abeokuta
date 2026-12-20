@@ -69,7 +69,7 @@ function recordRequest(op){
  const workout=op.kind==='workouts',url=workout?'/api/workouts':'/api/nutrition/meals'
  if(op.remove)return [url+'/'+encodeURIComponent(op.remove),null]
  const e=op.entry, common={clientIdempotencyKey:e.idem,day:e.day}
- if(workout)return [url,{...common,title:e.title,category:e.category||'Strength',durationMin:e.mins}]
+ if(workout)return [url,{...common,title:e.title,category:e.category||'Strength',durationMin:e.mins,setLog:e.setLog}]
  return [url,{...common,mealType:(e.slot||'Lunch').toUpperCase(),source:op.source,userConfirmed:true,
   items:[{name:e.name,quantity:1,unitLabel:e.grams?e.grams+' g':'1 serving',caloriesKcal:e.kcal,proteinG:e.p||0,carbsG:e.c||0,fatG:e.f||0}]}]
 }

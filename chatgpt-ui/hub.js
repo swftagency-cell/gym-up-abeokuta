@@ -35,7 +35,7 @@ const item=id=>items().find(x=>x.id===id)
 const allOrders=()=>[...(hub.orders||[]),...localShop.orders],order=id=>allOrders().find(x=>x.id===id)
 const posts=()=>!offline&&Array.isArray(hub.posts)?hub.posts:examples
 const post=id=>posts().find(x=>x.id===id)
-const links=()=>[...(hub.links||[]),...localShop.links]
+const links=()=>offline?localShop.links:(hub.links||[])
 const linked=(kind,id)=>links().some(l=>l.kind===kind&&l.target===id&&(l.owner==='local'||own(l.owner)))
 const hidden=id=>(hub.hidden||[]).includes(id)||localShop.hidden.includes(id)
 const dateLabel=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'Today'
@@ -51,18 +51,18 @@ function person(id,sub,actionButton=''){
 const follow=id=>own(id)?btn('xmember','Edit profile','pill'):btn('xfollow:'+id,linked('follow',id)?'Following':'Follow','pill '+(linked('follow',id)?'':'accent'))
 const refresh=()=>circle('xrefresh','RefreshCw','Refresh shared activity')
 function changePage(next){
- if(next==='Marketplace'){studio=false;category='All';term='';savedOnly=false}
+ if(next==='Marketplace'){studio=false;category='All';term='';savedOnly=false;shopMode='All'}
  if(next==='Community')feed='For you'
  if(location.hash!=='#'+next)history.pushState({},'','#'+next)
 }
 const signIn=()=>btn('uauth',I('LogIn')+'Sign in','primary wide')
 function memberLink(){return hub.me?person(hub.me,'Community profile',btn('xmember','Edit','pill')):btn('xmember','Community profile','text')}
 function requireMember(){if(hub.me)return true;publicProfile();return false}
-function publicProfile(resumeId=''){
+function publicProfile(resumeId='',intent=''){
  if(offline)return dialog('Connection needed',note('Shared features need a connection to Gym Up. Your local logs and drafts are safe.')+btn('xrefresh','Try again','primary wide'))
  if(!hub.signed)return uiAction('uauth')
  const m=hub.me?member(hub.me):{name:hub.userName||privateName(),role:'Member',bio:''}
- dialog(hub.me?'Edit community profile':'Create community profile',`<form id="xmember" data-resume="${E(resumeId)}">${resumeId?note("Your listing is private. Save your profile to return to the draft and publish it."):""}${input('Display name','name',m.name||'','required minlength="2" maxlength="42"')}${choose('role','I’m here as a',['Member','Coach','Gym owner','Creator'],m.role||'Member')}${area('Bio','bio',m.bio,200)}${imageInput()}${note('Your display name, role, photo and bio will be public on Gym Up Abeokuta.')}${submit('Save profile')}</form>${btn('usignout',I('LogOut',17)+'Sign out','text wide')}`)
+ dialog(hub.me?'Edit community profile':'Create community profile',`<form id="xmember" data-intent="${E(intent)}" data-resume="${E(resumeId)}">${resumeId?note("Your listing is private. Save your profile to return to the draft and publish it."):""}${input('Display name','name',m.name||'','required minlength="2" maxlength="42"')}${choose('role','I’m here as a',['Member','Coach','Gym owner','Creator'],m.role||'Member')}<label>Training interest<select name="specialty"><option value="">Choose an interest (optional)</option>${specialties.map(v=>'<option '+(m.specialty===v?'selected':'')+'>'+v+'</option>').join('')}</select></label>${area('Bio','bio',m.bio,200)}${imageInput()}${note('Your name, role, training interest, photo and bio will be public on Gym Up.')}${submit(intent.startsWith('follow:')?'Save profile and follow '+E(member(intent.split(':')[1]).name):'Save profile')}</form>${btn('usignout',I('LogOut',17)+'Sign out','text wide')}`)
 }
 let requestNo=0
 async function sync(){
@@ -93,15 +93,15 @@ function homeShop(){return `<section class="crossroads">${btn('nav:Community',ph
 const warning=()=>offline?`<div class="issue">Offline · Showing examples and local records. ${btn('xrefresh','Retry','text')}</div>`:''
 function marketplace(){
  if(studio)return selling()
- if(!offline&&!items().some(x=>x.status==='Listed'))return head(I('Store',16)+'Gym Up shop','Marketplace',refresh()+btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Store',18)+'Seller studio','primary tool'))+'<section class="campaign firstListing">'+photo('adaPlan')+'<div><div class="tag">For coaches &amp; gym owners</div><h2>Sell on Gym Up</h2><p>Share your training plans or list fitness gear.</p>'+btn('xstudio','Open seller studio','primary orange')+'</div></section>'+(localShop.drafts.length?btn('xstudio','Private drafts ('+localShop.drafts.length+') · Open seller studio','pill wide'):empty('New listings will appear here.'))
- return head(I('Store',16)+'Gym Up shop','Marketplace',refresh()+btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Plus',18)+'Sell on Gym Up','primary tool'))+warning()+`<section class="shelf">
- ${item('foundation')?.status==='Listed'?`<div class="campaign">${photo('adaPlan')}<div><div class="tag">${I('Zap',16,true)} Creator spotlight</div><h2>Strong Foundations</h2><p>4 weeks with Ada Okafor · Beginner</p>${btn('xitem:foundation','Preview plan','primary orange')}</div></div>`:''}
+ if(!offline&&!items().some(x=>x.status==='Listed'))return head('Gym Up shop','Marketplace',btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Store',18)+'Seller studio','primary tool'))+exploreBar()+'<section class="campaign firstListing">'+photo('adaPlan')+'<div><div class="tag">For coaches &amp; gym owners</div><h2>Sell on Gym Up</h2><p>Share your training plans or list fitness gear.</p>'+btn('xstudio','Open seller studio','primary orange')+'</div></section>'+(localShop.drafts.length?btn('xstudio','Private drafts ('+localShop.drafts.length+') · Open seller studio','pill wide'):empty('New listings will appear here.'))
+ return head('Gym Up shop','Marketplace',btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Plus',18)+'Sell on Gym Up','primary tool'))+exploreBar()+warning()+`<section class="shelf">
+ ${shopMode==='All'&&!savedOnly&&!term&&category==='All'&&item('foundation')?.status==='Listed'?`<div class="campaign">${photo('adaPlan')}<div><div class="tag">${I('Zap',16,true)} Creator spotlight</div><h2>Strong Foundations</h2><p>4 weeks with Ada Okafor · Beginner</p>${btn('xitem:foundation','Preview plan','primary orange')}</div></div>`:''}
  <div class="tools"><div class="tabs">${['All',...categories].map(c=>btn('xcategory:'+c,c,c===category?'picked':'')).join('')}</div><div class="searchTools"><label class="search">${I('Search',17)}<input type="search" placeholder="Search shop" aria-label="Search shop" id="shopSearch" value="${E(term)}"></label>${btn('xsaveOnly',I('Bookmark',18,savedOnly),'round '+(savedOnly?'accent':''),'Saved items')}${refresh()}</div></div>
- <div class="between shelfTitle"><h2 id="collection"></h2><select id="sort" aria-label="Sort products">${['Featured','Price low to high','Price high to low'].map(x=>`<option ${x===orderBy?'selected':''}>${x}</option>`).join('')}</select></div>
+ ${shopDelivery()}<div class="between shelfTitle"><h2 id="collection"></h2><select id="sort" aria-label="Sort products">${['Featured','Price low to high','Price high to low'].map(x=>`<option ${x===orderBy?'selected':''}>${x}</option>`).join('')}</select></div>
  <div id="goods" class="goods">${collection()}</div></section>`
 }
 function collection(){
- let rows=items().filter(x=>(x.status==='Listed'||(x.status==='Review'&&own(x.owner))||x.demo)&&!hidden(x.id)&&!linked('mute',x.owner)&&(!savedOnly||localShop.saved.includes(x.id))&&(category==='All'||x.category===category)&&[x.title,x.category,member(x.owner).name,x.description].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
+ let rows=items().filter(x=>shopMatches(x)&&(x.status==='Listed'||(x.status==='Review'&&own(x.owner))||x.demo)&&!hidden(x.id)&&!linked('mute',x.owner)&&(!savedOnly||localShop.saved.includes(x.id))&&(category==='All'||x.category===category)&&[x.title,x.category,member(x.owner).name,x.description].join(' ').toLowerCase().includes(term.trim().toLowerCase()))
  if(orderBy!=='Featured')rows.sort((a,b)=>(a.price-b.price)*(orderBy==='Price low to high'?1:-1))
  return rows.map(productCard).join('')||`<div class="blank">${I('ShoppingBag',30)}<h3>${savedOnly?'No saved matches':'No matches'}</h3>${btn('xclear','Show all products','pill')}</div>`
 }
@@ -110,14 +110,14 @@ function productCard(x){
  return `<article class="product"><div class="shot">${btn('xitem:'+x.id,visual(x),'picButton','View '+E(x.title))}<span class="chip">${x.status==='Review'?'In review':x.category==='Plans'?'Workout plan':x.category}</span>${bookmark(x.id)}</div>
  <button type="button" class="prodTitle" data-do="xitem:${x.id}">${E(x.title)}</button>
  ${btn('xperson:'+x.owner,E(member(x.owner).name)+(x.demo?' · Example':''),'byline')}
- <div class="between"><strong>${cash(x.price)}</strong>${x.stock===0?'<small>Sold out</small>':circle('xitem:'+x.id,'Plus','View '+E(x.title))}</div></article>`
+ <small class="fulfill">${E(fulfillment(x))}</small><div class="between"><strong>${cash(x.price)}</strong>${x.stock===0?'<small>Sold out</small>':circle('xitem:'+x.id,'Plus','View '+E(x.title))}</div></article>`
 }
 const bookmark=id=>btn('xbookmark:'+id,I('Bookmark',17,localShop.saved.includes(id)),'round bookmark','Save listing')
 function detail(x){
  if(!x)return
  let mine=own(x.owner),review=x.status==='Review',bought=allOrders().find(o=>o.listing===x.id&&(o.demo||own(o.buyer))&&!['Cancelled','Declined'].includes(o.status))
  dialog('Listing details',`<div class="detail">${visual(x,'cover')}${bookmark(x.id)}</div><div class="between offer"><h2>${E(x.title)}</h2><b>${cash(x.price)}</b></div>${person(x.owner,null,follow(x.owner))}
- <p class="copy">${E(x.description)}</p>${listItem(x.category==='Plans'?'BookOpen':'Package',x.category==='Plans'?'Digital plan':review?'Review pending':x.stock+' in stock',x.terms)}
+ <small class="fulfill">${E(fulfillment(x))}</small><p class="copy">${E(x.description)}</p>${listItem(x.category==='Plans'?'BookOpen':'Package',x.category==='Plans'?'Digital plan':review?'Review pending':x.stock+' in stock',x.terms)}
  ${x.demo?note('Offline example listing · Sign in when online for live ordering.'):''}
  ${mine?btn('xedit:'+x.id,'Manage listing','primary wide'):review?note('Supplement sales are held for NAFDAC regulatory verification before ordering opens.'):bought?btn('xorder:'+bought.id,'View order','primary wide'):x.stock===0?empty('Out of stock'):btn('xcheckout:'+x.id,x.demo?'Try sample checkout':'Request order','primary wide orange')}
  ${x.status==='Listed'?btn('xcopy:listing/'+x.id,I('Share2',15)+'Share listing','wide text'):''}${!mine&&!x.demo?btn('xflag:'+x.id,'Report listing','text wide'):''}`)
@@ -170,6 +170,7 @@ function listingEditor(x={}){
  ${area('Public description','description',x.description,900,12,'What’s included? Who is it for?')}
  ${area('Delivery and terms','terms',x.terms,400,5,'Access period or pickup area, timing and returns')}
  <div id="program">${area('Private plan · one step per line','content',x.content,10000,20,'Week 1 · Session A…\nWeek 1 · Session B…')}${note('Buyers see these instructions only after you release their order.')}</div>
+ ${saleArea(x)}
  <div class="issue" id="regulated">Supplements are held for NAFDAC review. Include product registration, batch and expiry information. These listings stay gated until an operator approves them.</div>
  ${imageInput()}${x.photo||x.image?visual(x,'cover'):''}
  ${!live?btn('xdraft','Save private draft','pill wide'):''}
@@ -180,53 +181,31 @@ function listingEditor(x={}){
 function listingFields(){
  const f=$('#xitem');if(!f)return
  const cat=f.elements.category.value,isPlan=cat==='Plans'
+ $('#saleArea').hidden=isPlan
+ f.elements.pickupArea.disabled=isPlan;f.elements.shipsNationwide.disabled=isPlan
  $('#program').hidden=!isPlan;$('#quantity').hidden=isPlan;$('#regulated').hidden=cat!=='Supplements'
  f.elements.stock.disabled=isPlan;f.elements.stock.required=!isPlan;f.elements.content.disabled=!isPlan;f.elements.content.required=isPlan
  f.querySelector('[type=submit]').textContent=!hub.me?'Continue to profile':cat==='Supplements'?'Submit for review':item(f.dataset.id)?'Save changes':'Publish listing'
 }
-function community(){
- if(!offline&&!posts().length&&feed==='For you')return head(I('Users',17)+'Gym Up network','Community',refresh()+btn('xfeed:People','People','pill tool'))+'<section class="campaign firstListing">'+photo('squad')+'<div><div class="tag">Abeokuta · Community</div><h2>Start the crew</h2><p>Share your first workout or find a training partner.</p>'+btn('xpost','Write the first post','primary orange')+'</div></section>'
- return head(I('Users',17)+'Gym Up network','Community',refresh()+btn('xpost',I('Plus',18)+'New post','primary tool'))+warning()+
- `<section class="socialGrid"><div class="socialMain"><div class="tabs">${['For you','Following','People'].map(t=>btn('xfeed:'+t,t,t===feed?'picked':'')).join('')}</div>
- ${feed==='People'?`<div class="card"><label class="search">${I('Search',17)}<input id="peopleSearch" type="search" placeholder="Find a member, gym or coach"></label><div id="peopleList">${directory('')}</div></div>`:`<div class="card compose">${hub.me?avatar(hub.me):photo('tobi','avatar')}${btn('xpost','Share a training update…','composeBtn')}${circle('xpost','ImagePlus','Create a photo post')}</div>${posts().filter(x=>!hidden(x.id)&&!linked('mute',x.owner)&&(feed!=='Following'||linked('follow',x.owner))).map(postCard).join('')||`<div class="card starter"><h3>Your feed starts with people</h3>${note('Follow a member or creator to see their posts here.')}${btn('xfeed:People','Find people','primary')}</div>`}`}
- </div><aside><div class="card sideProfile">${hub.me?person(hub.me,null,circle('xmember','Pencil','Edit profile')):`<div class="between"><h2>Your profile</h2>${btn('xmember','Join','pill accent')}</div>`}
- <div class="totals"><div><strong>${links().filter(l=>l.kind==='follow'&&own(l.target)).length}</strong>Followers</div><div><strong>${members().filter(m=>linked('follow',m.id)).length}</strong>Following</div></div>${btn('xstudio',I('Store',17)+'Seller studio','pill wide')}</div>
- <div class="card"><div class="between"><h2>People to meet</h2>${btn('xfeed:People','View all','text')}</div>${members().filter(m=>!own(m.id)&&!linked('mute',m.id)).slice(0,3).map(m=>person(m.id,null,follow(m.id))).join('')}</div>${challenge()}</aside></section>`
-}
-function directory(t){return members().filter(m=>(m.name+' '+(m.bio||'')+' '+m.role).toLowerCase().includes(t.toLowerCase())).map(m=>person(m.id,null,linked('mute',m.id)?btn('xmute:'+m.id,'Unmute','pill'):follow(m.id))).join('')||empty('No matching members.')}
-const replies=id=>[...(hub.comments||[]),...localShop.comments].filter(c=>c.post===id)
+const replies=id=>(offline?localShop.comments:hub.comments||[]).filter(c=>c.post===id&&!linked('mute',c.owner))
 function postCard(x){
  let liked=linked('heart',x.id),attached=item(x.listing),isMine=own(x.owner)
  return `<article class="card story">${person(x.owner,dateLabel(x.created)+' · '+member(x.owner).role,isMine?circle('xdelete:'+x.id,'Trash2','Delete post'):follow(x.owner))}
- <p>${E(x.body)}</p>${x.pic||x.photo?visual(x,'storyPhoto'):''}
+ <p>${E(x.body)}</p>${progressCard(x.progress)}${x.pic||x.photo?visual(x,'storyPhoto'):''}
  ${attached&&attached.status==='Listed'?btn('xitem:'+attached.id,visual(attached)+`<span class="grow"><small>${attached.category==='Plans'?'Training plan':attached.category}</small><b>${E(attached.title)}</b></span><b>${cash(attached.price)}</b>`+I('ChevronRight',17),'orderRow attached'):''}
- <div class="between storyActions"><div class="row">${btn('xheart:'+x.id,I('Heart',19,liked)+links().filter(l=>l.kind==='heart'&&l.target===x.id).length,liked?'liked':'','Like update')}${btn('xreply:'+x.id,I('MessageCircle',18)+replies(x.id).length,'','View comments')}</div>${!isMine?btn('xflag:'+x.id,I('Flag',16),'text','Report or hide post'):''}</div>
+ <div class="between storyActions"><div class="row">${btn('xheart:'+x.id,I('Heart',19,liked)+(x.hearts??links().filter(l=>l.kind==='heart'&&l.target===x.id).length),liked?'liked':'','Like update')}${btn('xreply:'+x.id,I('MessageCircle',18)+replies(x.id).length,'','View comments')}</div>${!isMine?btn('xflag:'+x.id,I('Flag',16),'text','Report or hide post'):''}</div>
  ${replies(x.id).slice(-2).map(commentHtml).join('')}</article>`
 }
 function commentHtml(c){return `<p class="reply"><b>${c.local?'You':E(member(c.owner).name)}</b> ${E(c.body)} ${own(c.owner)?btn('xunreply:'+c.id,I('Trash2',15),'text','Remove comment'):''}</p>`}
 function thread(id){
- let x=post(id);if(!x)return
- dialog('Comments',person(x.owner)+`<p class="copy">${E(x.body)}</p>`+replies(id).map(commentHtml).join('')+`<form id="xreply" data-id="${id}">${input('Add a comment','body','','required maxlength="400"') }${x.demo?note('Offline example · Comments stay on this device.'):note('Comments are saved to the public community feed.') }${submit('Add comment')}</form>`)
+ let x=post(id);if(!x||hidden(id)||linked('mute',x.owner))return
+ if(!hub.me||offline)return publicProfile('','reply:'+id)
+ dialog('Comments',person(x.owner)+`<p class="copy">${E(x.body)}</p>${progressCard(x.progress)}`+replies(id).map(commentHtml).join('')+`<form id="xreply" data-id="${id}">${input('Add a comment','body','','required maxlength="400"') }${note('Comments are saved to the public community feed.')}${submit('Add comment')}</form>`)
 }
 function openDeepLink(){
  const [,type,id]=location.hash.slice(1).split('/')
  if(type==='profile'&&members().some(m=>m.id===id))personPage(id)
  if(type==='listing'&&item(id))detail(item(id))
-}
-function personPage(id){
- let m=member(id),shop=items().filter(x=>x.owner===id&&x.status==='Listed'&&!hidden(x.id))
- dialog('Profile',`<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2><small>${E(m.role)}${m.demo?' · Example profile':''}</small><p>${E(m.bio||'')}</p>${follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
- ${shop.length?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${x.category}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}
- <h3>Updates</h3>${posts().filter(x=>x.owner===id&&!hidden(x.id)).map(x=>btn('xreply:'+x.id,E(x.body),'profilePost')).join('')||empty('No posts yet.')}
- ${!own(id)?btn('xmute:'+id,linked('mute',id)?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}`)
-}
-
-function newPost(workout){
- if(!requireMember())return
- const active=(hub.items||[]).filter(x=>own(x.owner)&&x.status==='Listed')
- dialog('Share an update',`<form id="xpost">${area('Public post','body',workout?'I finished '+workout.title+' · '+workout.mins+' minutes.':'',1000,1,'What happened in training today?')}${imageInput()}
- ${active.length?`<label>Feature a listing<select name="listing"><option value="">No listing</option>${active.map(x=>`<option value="${x.id}">${E(x.title)}</option>`).join('')}</select></label>`:''}
- ${note('Anyone can see this post. Only share photos you have permission to publish.') }${submit('Publish post')}</form>`)
 }
 function hubAction(a,id){task(async()=>{
  const x=item(id),o=order(id)
@@ -236,7 +215,7 @@ function hubAction(a,id){task(async()=>{
   try{await navigator.clipboard.writeText(url);const button=modal.querySelector('[data-do="xcopy:'+id+'"]');if(button)button.textContent='Link copied'}
   catch{dialog('Share link',input('Copy this link','link',url,'readonly'));modal.querySelector('input').select()}break}
  case 'xrefresh':await sync();finishHub(offline?'Connection unavailable':'Up to date');break
- case 'xcategory':category=id;render();document.querySelector('.tools .picked')?.scrollIntoView({block:'nearest',inline:'center'});break
+ case 'xcategory':category=id;if(category==='Plans')shopMode='All';render();document.querySelector('.tools .picked')?.scrollIntoView({block:'nearest',inline:'center'});break
  case 'xplans':action('nav','Marketplace');category='Plans';render();break
  case 'xfeed':feed=id;render();break
  case 'xperson':personPage(id);break
@@ -250,20 +229,15 @@ function hubAction(a,id){task(async()=>{
  case 'xflag':dialog('Report or hide',`<form id="xflag" data-id="${id}">${choose('reason','Reason',['Spam','Misleading claims','Abuse','Other'])}${note('This hides the item for you and records a report for operator review.')}${submit(post(id)?.demo?'Hide example':'Report and hide')}</form>`);break
  case 'xheart':case 'xfollow':case 'xmute':{
   let kind=a.slice(1),on=!linked(kind,id)
-  if(!hub.signed||member(id).demo||post(id)?.demo){
-   if(on)localShop.links.push({owner:'local',target:id,kind})
-   else localShop.links=localShop.links.filter(l=>l.kind!==kind||l.target!==id)
-   persist()
-  }else{
-   if(!requireMember())return
-   await update({op:'link',id,kind,on})
-  }
+  if(offline||member(id).demo||post(id)?.demo)return toast('Connect to Gym Up to interact with real profiles.')
+  if(!hub.me)return publicProfile('',kind==='follow'?'follow:'+id:'')
+  await update({op:'link',id,kind,on})
   let profileOpen=$('#modalTitle')?.textContent==='Profile'
   render();if(profileOpen&&kind==='follow')personPage(id);else if(modal.open&&kind==='follow'&&modal.querySelector('.offer'))detail(item(modal.querySelector('.bookmark').dataset.do.split(':')[1]));else if(kind!=='heart')closeModal()
   if(kind!=='heart')toast(kind==='mute'?on?'Member muted':'Member unmuted':on?'Following '+member(id).name:'Unfollowed')
   break}
  case 'xsaveOnly':savedOnly=!savedOnly;render();break
- case 'xclear':savedOnly=false;term='';category='All';render();break
+ case 'xclear':savedOnly=false;term='';category='All';shopMode='All';selectArea('');break
  case 'xbookmark':toggle(localShop.saved,id);persist();render();if(modal.open)detail(x);break
  case 'xitem':detail(x);break
  case 'xcheckout':checkout(x);break
@@ -320,14 +294,24 @@ function hubSubmit(form,f){task(async()=>{
  case 'xmember':{
   const resume=localShop.drafts.find(d=>d.id===form.dataset.resume)
   await update({op:'member',...values,image:await picture(file)})
+  const [intent,target]=form.dataset.intent.split(':')
+  if(hub.me&&intent==='compose'){render();newPost(target==='week'?'week':target?state.workouts[+target]:undefined);return}
+  if(hub.me&&intent==='follow'){await update({op:'link',id:target,kind:'follow',on:true});finishHub('Following '+member(target).name);return}
+  if(hub.me&&intent==='reply'){render();thread(target);return}
   if(resume&&hub.me){render();listingEditor(resume);toast('Profile saved. Review your draft and publish when ready.')}
   else finishHub('Profile saved')
   break}
- case 'xpost':await update({op:'post',...values,image:await picture(file)});if(page!=='Community')action('nav','Community');feed='For you';finishHub('Update published');break
+ case 'xpost':await update({op:'post',...values,...sharePayload(form),image:await picture(file)});if(page!=='Community')action('nav','Community');feed='For you';finishHub('Update published');break
  case 'xflag':if(!hub.signed||post(id)?.demo){localShop.hidden.push(id);persist()}else{if(!requireMember())return;await update({op:'flag',id,...values})}finishHub('Reported and hidden');break
- case 'xreply':if(!hub.signed||post(id)?.demo){localShop.comments.push({local:true,body:f.body,post:id});persist()}else{if(!requireMember())return;await update({op:'reply',id,body:f.body})}finishHub('Comment added');break
+ case 'xreply':if(!hub.me)return publicProfile('','reply:'+id)
+  await update({op:'reply',id,body:f.body});render();thread(id);toast('Comment added');break
  case 'xitem':{
   if(!hub.signed){publicProfile();return}
+  if(f.category!=='Plans'){
+   values.pickupArea=canonicalPlace(f.pickupArea)
+   values.shipsNationwide=!!f.shipsNationwide
+   if(!values.pickupArea&&!values.shipsNationwide)throw Error('Add a public pickup area or select nationwide delivery.')
+  }
   const draft=x?null:await saveDraft(form)
   if(!hub.me){publicProfile(draft?.id);return}
   const savedId=await update({...values,id:x?.id,op:'item',image:draft?.image||await picture(file)})
@@ -347,8 +331,8 @@ function hubSubmit(form,f){task(async()=>{
 })}
 document.addEventListener('input',e=>{
  const t=e.target
- if(t.id==='shopSearch'){term=t.value;$('#goods').innerHTML=collection()}
- if(t.id==='peopleSearch')$('#peopleList').innerHTML=directory(t.value)
+ if(t.id==='shopSearch'){term=t.value;const promo=$('.shelf .campaign');if(promo)promo.hidden=!!term;$('#goods').innerHTML=collection()}
+ if(t.id==='peopleSearch'){peopleFilter.query=t.value;$('#peopleList').innerHTML=directory()}
  if(t.form?.id==='xcheckout'&&t.name==='qty')$('#amount').textContent=cash(item(t.form.dataset.id).price*Math.max(0,Number(t.value)))
 })
 document.addEventListener('change',async e=>{

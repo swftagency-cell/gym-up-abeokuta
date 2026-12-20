@@ -1,9 +1,8 @@
 'use strict'
 // Entry, navigation, local preferences, 4-step survey, standalone PHP Auth, and Gym Owner / Admin Desk.
 let appReady=false,scope='guest',draft=null,stage=0,destination='',flowReturn='',startedNative=false,authMode='login'
-const navTitles={Today:'Today',Workouts:'Workouts',Nutrition:'Nutrition',Dashboard:'Progress',Discover:'Gyms',Community:'Community',Marketplace:'Shop',Settings:'Settings'}
-const navShort={...navTitles,Workouts:'Train',Nutrition:'Food'}
-const subPages=['Community','Marketplace','Settings']
+const navTitles={Today:'Today',Workouts:'Workouts',Nutrition:'Nutrition',Dashboard:'Progress',Discover:'Gyms',Community:'Community',Creators:'People',Marketplace:'Shop',Settings:'Settings'}
+const primaryNav={Today:'Today',Workouts:'Train',Community:'Discover',Nutrition:'Food',Dashboard:'Progress'}
 const deviceKey=k=>scope==='guest'&&k==='logs'?'gymup:v1':scope==='guest'&&k==='shop'?'gymup:shop':'gymup:'+scope+':'+k
 const localRead=(k,def)=>{try{return JSON.parse(localStorage.getItem(deviceKey(k))||'null')??def}catch{return def}}
 const isEntry=()=>page==='SignIn'||page==='Setup'
@@ -20,15 +19,15 @@ function readRoute(){
 }
 function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
 async function refreshShop(){
- if(page!=='Marketplace'||working||modal.open||!appReady)return
+ if(!['Marketplace','Creators','Community'].includes(page)||working||modal.open||!appReady)return
  await sync()
- if(page==='Marketplace'&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
+ if(['Marketplace','Creators','Community'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShop()})
 function openScreen(name){
  closeModal();page=name;week=0;studio=false
  applyOptions();render()
- if(name==='Marketplace')refreshShop()
+ if(['Marketplace','Community','Creators'].includes(name))refreshShop()
  window.scrollTo(0,0)
  if(!isEntry()){
   if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
@@ -71,6 +70,13 @@ function loadDevice(){
   }
  }
  if(!old&&!serverState?.name)state.name=hub.userName?hub.userName.split(' ')[0]:'Athlete'
+ restoreArea()
+ // Old numeric bookmarks cannot be safely matched after reordering branches.
+ if(state.saved.some(x=>typeof x==='number')||Object.keys(state.visits).some(x=>/^\d+$/.test(x))){
+  state.legacyGymChoices={saved:state.saved,visits:state.visits}
+  state.saved=state.saved.filter(x=>typeof x==='string')
+  state.visits=Object.fromEntries(Object.entries(state.visits).filter(([x])=>!/^\d+$/.test(x)))
+ }
  localShop=localRead('shop',freshShop())
  slide=state.session?.plan??recommendation({...prefs(),place:state.place})
  applyOptions()
@@ -103,17 +109,17 @@ async function launch(){
 
 function headerView(){
  document.title='Gym Up — '+navTitles[page]
- $('nav').innerHTML=Object.entries(pages).map(([name,icon])=>btn('nav:'+name,I(icon,18)+`<span>${navTitles[name]}</span><span class="short">${navShort[name]}</span>`,(page===name?'active ':'')+(subPages.includes(name)?'desktopNav':''),navTitles[name])).join('')+
- btn('umenu',I('Menu',20)+'More','mobileMenu '+(subPages.includes(page)?'active':''),'More')
+ const current=['Discover','Marketplace','Creators'].includes(page)?'Community':page
+ $('nav').innerHTML=Object.entries(primaryNav).map(([name,label])=>btn('nav:'+name,I(name==='Community'?'Compass':pages[name],18)+'<span>'+label+'</span><span class="short">'+label+'</span>',current===name?'active':'',label)).join('')
  document.querySelectorAll('nav .active').forEach(el=>el.setAttribute('aria-current','page'))
- $('#account').innerHTML=circle('alerts','Bell','Notifications',hasUpdates()?'new':'')+btn('umenu',privateAvatar()+I('ChevronDown',16),'profile','Account menu')
+ $('#account').innerHTML=circle('nav:Marketplace','ShoppingBag','Marketplace')+circle('alerts','Bell','Notifications',hasUpdates()?'new':'')+btn('umenu',privateAvatar()+I('ChevronDown',16),'profile','Account menu')
 }
 
 const tile=(a,icon,title,detail='')=>btn(a,`<span class="menuIcon">${I(icon,19)}</span><span>${title}${detail?`<small>${E(detail)}</small>`:''}</span>${I('ChevronRight',17)}`,'menuRow')
 const canOpenDesk=()=>hub.signed&&['GYM_STAFF','OPERATOR'].includes(hub.userRole)
 
 function menuSheet(){
- const places=[['Community','Users','Community'],['Marketplace','ShoppingBag','Marketplace'],['Dashboard','ChartSpline','My progress'],['Settings','Settings','Settings']]
+ const places=[['Discover','MapPin','Gyms'],['Marketplace','ShoppingBag','Marketplace'],['Dashboard','ChartSpline','My progress'],['Settings','Settings','Settings']]
  dialog('Menu',`<div class="sheetBody">
  ${btn('nav:Dashboard',privateAvatar()+`<span><strong>${E(privateName())}</strong><small>${hub.signed?E(hub.userEmail||'Signed in'):'Guest on this device'}</small></span>`+I('ChevronRight',18),'personSummary')}
  <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
@@ -183,7 +189,7 @@ function authModal(mode=authMode){
    ${submit(isLogin?'Sign in':'Create account & start')}
   </form>
   ${hub.showDemoRoster===true?`<div class="demoRoster">
-   <small class="caption">1-Click Abeokuta Pilot Demo Accounts</small>
+   <small class="caption">Local preview accounts</small>
    <div class="demoGrid">
     ${demos.map(([em,nm,rl])=>`<button type="button" class="demoCard" data-do="udemo:${em}"><b>${E(nm)}</b><small>${E(rl)}</small></button>`).join('')}
    </div>
@@ -226,7 +232,7 @@ function openDeskModal(){
  const mod=hub.moderation
  dialog(hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk',`
   ${note(hub.userRole==='OPERATOR'
-   ?'Operator controls for Abeokuta pilot: verify NAFDAC-held supplements, triage community reports, and confirm gym visit bookings.'
+   ?'Operator controls: verify NAFDAC-held supplements, triage community reports, and confirm gym visit bookings.'
    :'Manage incoming member visit bookings for your gym. Private member workouts and calorie logs remain strictly private.')}
   <div class="deskSection">
    <h3>Gym Visit Bookings (${visits.length})</h3>
@@ -254,7 +260,7 @@ function help(){
 function resetDevice(){
  if(pending.length){toast('Sync pending changes before clearing this device.');return}
  clearHealth();clearLocalShop()
- localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
+ localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
  if(hub.signed){location.reload();return}
  state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0
  destination='';flowReturn='';draft=null;startSurvey()
@@ -324,7 +330,7 @@ function entryView(){
    ?btn('ucontinue',state.onboarded?'Continue to Gym Up':'Set up my profile','primary authMain orange')
    :btn('uauth',I('LogIn',20)+'Sign in or create account','primary authMain orange')
   $('#entryContent').innerHTML=`<div class="welcomeBody"><div class="entryMark"><img src="mark.svg" alt=""></div><h1>${hub.signed?'Welcome back':'Welcome to Gym Up'}<em>.</em></h1>
-  <p>${hub.signed?'Signed in as '+E(hub.userName||hub.userEmail)+'. '+(state.onboarded?'Pick up where you left off.':'A few quick questions will shape your training week.'):'Track your training, scan meals and find your Abeokuta fitness community.'}</p>
+  <p>${hub.signed?'Signed in as '+E(hub.userName||hub.userEmail)+'. '+(state.onboarded?'Pick up where you left off.':'A few quick questions will shape your training week.'):'Track your training, scan meals and find your fitness community across Nigeria.'}</p>
   ${offline?note('Shared features are offline. Continue as a guest or try again.'):''}
   ${offline?btn('uretry','Try again','primary authMain'):auth}
   ${hub.signed?signOut():`<div class="orLine">or</div>${btn('ucontinue',state.onboarded?'Resume guest profile':'Continue as guest','authMain alt')}

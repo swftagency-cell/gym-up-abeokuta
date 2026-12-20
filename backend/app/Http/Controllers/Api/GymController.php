@@ -27,16 +27,16 @@ class GymController extends Controller
             ->get();
 
         $formatted = $gyms->map(function (Gym $gym) {
-            $monthlyPlan = $gym->plans->first(fn ($p) => $p->duration_days >= 28) ?? $gym->plans->first();
+            $monthlyPlan = $gym->plans->filter(fn ($p) => $p->is_active && $p->duration_days >= 28 && $p->duration_days <= 31)->min('price_kobo');
             $arr = $gym->toArray();
-            $arr['lowest_monthly_kobo'] = $monthlyPlan?->price_kobo ?? 0;
+            $arr['lowest_monthly_kobo'] = $monthlyPlan;
 
             return $arr;
         })->filter(function (array $g) use ($area, $maxBudgetNgn, $equipment, $womenOnly) {
-            if ($area !== '' && ! str_contains(strtolower($g['area'].' '.$g['address'].' '.$g['name']), $area)) {
+            if ($area !== '' && ! str_contains(strtolower(($g['locality'] ?? '').' '.$g['area'].' '.$g['address'].' '.$g['name']), $area)) {
                 return false;
             }
-            if ($maxBudgetNgn > 0 && $g['lowest_monthly_kobo'] > $maxBudgetNgn * 100) {
+            if ($maxBudgetNgn > 0 && ($g['lowest_monthly_kobo'] === null || $g['lowest_monthly_kobo'] > $maxBudgetNgn * 100)) {
                 return false;
             }
             if ($equipment !== '') {

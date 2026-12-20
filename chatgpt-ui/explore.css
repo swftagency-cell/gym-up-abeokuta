@@ -1,0 +1,98 @@
+/* Discovery and training share a small, quiet set of controls. */
+.exploreBar,.trainBar,.gymTools,.segments,.deliveryModes,.libFilters,.libCount,.movement,.placeOption,.locate,.libSelect,.exerciseMeta{display:flex;align-items:center;gap:10px}
+.exploreBar,.trainBar,.gymTools{justify-content:space-between;margin:0 0 20px}
+.exploreBar{border-bottom:1px solid var(--line);padding-bottom:16px}
+.segments,.deliveryModes{gap:3px;padding:4px;background:#eaeae6;border-radius:50px;width:fit-content}
+.segments button,.deliveryModes button{font-size:.87rem;min-height:37px;padding:0 20px;color:#585a54;border-radius:32px;white-space:nowrap}
+.segments .chosen,.deliveryModes .chosen{background:white;color:var(--ink);box-shadow:0 2px 7px #17261010}
+.locate{padding:11px 16px;border-radius:25px;background:white;border:1px solid var(--line);font-size:.91rem;max-width:100%;min-width:0}
+.locate span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.locate svg,.placeOption svg,.wideSearch svg{flex:none}
+.locate svg:first-child,.placeOption svg:last-child,.exerciseMeta svg{color:#de450b}
+.locate:hover,.keepPlan:focus-visible,.placeOption:hover,.movement:hover{background:#fff3eb;color:#9a360f}
+.search.wideSearch{max-width:490px;width:100%;height:48px;margin:0;flex:1 1 auto;min-width:0;padding:0 18px;gap:11px}
+.wideSearch input{width:100%;min-width:0;max-width:none;font-weight:550;font-size:16px}
+dialog:has(#placeList){display:flex;flex-direction:column;max-height:min(680px,87dvh);overflow:hidden}
+dialog:not([open]):has(#placeList),#saleArea[hidden]{display:none}
+dialog .search.wideSearch{flex:none;max-width:none}
+#placeList{overflow:auto;overscroll-behavior:contain;min-height:180px;padding:8px 0 12px;margin-top:8px}
+#placeList h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:#666860;margin:18px 8px 6px}
+.placeOption,.movement{width:100%;text-align:left;padding:12px;border-radius:14px;min-height:54px;gap:14px}
+.placeOption span,.movement span{flex:1;min-width:0;overflow-wrap:anywhere}
+.placeOption small,.movement small{display:block;color:#686a64;font-weight:500;margin:3px 0 0}
+.placeOption>svg:first-child{color:#73756e}
+.allPlaces,.exerciseMeta{background:#fff1e8;color:#ac3a0e}
+.gymTools .filters{margin:0;flex-shrink:0}
+.gymTools .filters button{white-space:nowrap}
+.locationBlank{padding:42px 12px}
+.locationBlank p{margin-bottom:15px}
+.gym .local span,.fulfill{overflow-wrap:anywhere}
+.gym .local span{min-width:0}
+.deliveryModes{margin:16px 0 8px}
+.deliveryModes button{font-size:.79rem;min-height:31px;padding:0 15px}
+.fulfill{display:block;color:#61635c;font-size:.79rem;margin:7px 0;font-weight:600}
+#saleArea{border:1px solid var(--line);padding:14px 16px;border-radius:16px;margin-bottom:14px}
+#saleArea label{margin:0}
+#saleArea .opt{margin-top:10px}
+.libFilters{flex-wrap:wrap;gap:7px}
+.libSelect,.libSave{font-size:.84rem;font-weight:700;position:relative;margin:0;background:white;border-radius:24px;border:1px solid var(--line);height:41px}
+.libSelect select{font:inherit;height:100%;margin:0;width:auto;max-width:100%;border:0;background:transparent;padding:0 34px 0 15px;appearance:none;cursor:pointer;color:inherit;field-sizing:content}
+.libSelect svg{position:absolute;right:12px;pointer-events:none}
+.libSave{padding:0 16px}
+.libSave.selected,.libSelect.selected{background:var(--ink);color:white;border-color:var(--ink)}
+.libSelect option{color:var(--ink);background:white}
+.libCount{margin:21px 1px 14px;color:#60625b;font-size:.86rem;min-height:26px}
+.libCount .text{font-size:inherit}
+.routineCard{position:relative;min-width:0}
+.routineCard .plan{height:clamp(235px,22vw,315px);padding:24px}
+.routineCard .plan:after{background:linear-gradient(0deg,#070807f2,rgba(11,12,10,.4) 53%,transparent 84%)}
+.routineCard .plan strong{display:block;font-size:clamp(1.6rem,2.05vw,2.1rem);margin:6px 0;letter-spacing:-.01em}
+.routineCard .plan small{font-weight:600;gap:7px;font-size:.84rem}
+.routineCard .plan i{width:4px;height:4px;border-radius:50%;background:#ffffffa3;margin:0 2px}
+.round.keepPlan{position:absolute;top:14px;right:14px;background:#16161266;backdrop-filter:blur(10px);color:white;border-color:#ffffff54;width:40px;height:40px}
+.round.keepPlan.kept{background:white;color:#e4480a}
+.kept svg{fill:currentColor}
+.moveList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:12px}
+.movement{background:white;min-width:0;border-radius:18px;border:1px solid var(--line)}
+.movement img{height:62px;width:62px;border-radius:12px;object-fit:cover;object-position:center 25%}
+.movement b{font-size:1rem}
+.exerciseMeta{padding:15px;border-radius:15px;font-weight:650}
+dialog .movement{margin:9px 0}
+#workoutRows,#gymCards{margin-bottom:22px}
+@media(max-width:800px){
+ .exploreBar,.trainBar,.gymTools{flex-direction:column;align-items:stretch;gap:14px;margin-bottom:16px}
+ .segments{width:100%}.segments button{flex:1;padding:0 8px;font-size:.82rem}
+ .search.wideSearch{max-width:none;flex:none}
+ .locate{align-self:flex-start;padding:8px 13px;min-height:42px;font-size:.86rem}
+ .exploreBar{padding-bottom:0;border:none}
+ .gymTools .filters{gap:5px;flex-wrap:wrap}
+ .libFilters{gap:6px}
+ .libSave,.libSelect{font-size:.77rem;height:38px}
+ .libSelect select{padding:0 26px 0 11px}
+ .libSelect svg{right:8px}
+ .libSave{padding:0 11px}
+ .routineCard .plan{height:225px;padding:20px}
+ .routineCard .plan strong{font-size:1.85rem}
+ .libCount{margin:14px 0 9px}
+ .deliveryModes button{padding:0 12px}
+ .top #account{gap:8px}
+ .top #account .round{height:37px;width:37px}
+}
+@media(max-width:380px){.top .brand{font-size:1.24rem;gap:6px}.top .brand img{width:29px}.segments button{padding:0 6px}.top #account{gap:5px}.deliveryModes button{padding:0 9px}}
+@media(prefers-reduced-motion:no-preference){.segments button,.locate,.movement,.keepPlan{transition:background .2s,color .2s}.routineCard{animation:appear .36s var(--ease) both}}
+
+.shelf .campaign[hidden]{display:none}
+.resumeTraining{width:100%;background:#fff0e7;border:1px solid #ffd9c6;color:#a53808;padding:14px 18px;border-radius:16px;margin:0 0 16px;justify-content:flex-start}
+.resumeTraining svg:last-child{margin-left:auto}
+@media(max-width:475px){
+ .libSave span{display:none}
+ .libSave{width:38px;padding:0;justify-content:center}
+ .libFilters{gap:5px}
+ .libSelect select{padding-left:10px;padding-right:24px}
+}
+@media(max-width:365px){
+ .libFilters{display:grid;grid-template-columns:1fr 1fr}
+ .libSelect select{width:100%}
+ .libSave{width:100%}
+ .libSave span{display:inline}
+}

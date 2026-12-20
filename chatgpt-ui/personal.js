@@ -32,11 +32,11 @@ function topography(){
 function personalDashboard(){
  const p=prefs(),weekLogs=state.workouts.filter(w=>w.day>=key(-6)&&w.day<=key()),min=sum(weekLogs,'mins'),weight=lastWeight(),status=[p.focus,p.experience,p.location].filter(Boolean)
  return `<div class="personal">
- <div class="between dashHeading">${btn('nav:Today',I('ChevronLeft',17)+'Today','text')}<div class="row">${btn('pPrivacy',I('LockKeyhole',15)+hub.signed?'Your privacy':'Private on this device','privacyTag')}${circle('nav:Settings','Settings','Settings')}</div></div>
+ <div class="between dashHeading">${btn('nav:Today',I('ChevronLeft',17)+'Today','text')}<div class="row">${btn('pPrivacy',I('LockKeyhole',15)+(hub.signed?'Your privacy':'Private on this device'),'privacyTag')}${circle('nav:Settings','Settings','Settings')}</div></div>
  <div class="profilePanel">${topography()}<div class="identityCard">${btn('pEdit',privateAvatar(),'portrait','Edit private profile photo')}<div><div class="tag">My progress</div><h1>${E(privateName())}<em>.</em></h1><div class="bioLine">${status.map(E).join(' · ')}</div></div></div>
  ${btn('pEdit',I('Pencil',15)+'Edit profile','pill editMe','Edit personal profile')}
  <div class="myStats">${[[I('Dumbbell',19),weekLogs.length,'Sessions · 7 days'],[I('Clock3',18),min+' min','Training · 7 days'],[I('Flame',19,true),streak()+' '+(streak()===1?'day':'days'),'Current streak']].map(([icon,v,n])=>`<div><strong>${icon}${v}</strong><small>${n}</small></div>`).join('')}</div></div>
- <div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
+ ${hub.signed&&state.workouts.length?btn("socialWeek",I("Share2",16)+"Share progress","pill dashShare"):""}<div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
  ${healthPanel()}</div>
  <div class="myGrid secondGrid">
  <section class="card"><div class="between"><h2>My goals</h2>${btn('pGoals',I('SlidersHorizontal',15)+'Edit goals','pill')}</div>

@@ -1,0 +1,74 @@
+/* Discover */
+.peopleTools,.joinPeople,.feedNav,.networkCounts,.resultBrand{display:flex;align-items:center}
+.peopleTools,.joinPeople{gap:16px;justify-content:space-between}
+.peopleTools .row{gap:8px}
+.creatorGrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.creatorGrid .creatorTile.card{display:flex;flex-direction:column;margin:0;padding:22px;border:1px solid var(--line)}
+.creatorTile .identity{margin:0}
+.creatorTile .person{width:100%}
+.creatorTile .avatar{width:62px;height:62px;flex:none}
+.creatorTile .person b{font-size:1.06rem}
+.creatorTile p{margin:16px 0;flex:1;color:#565753;font-size:.92rem;line-height:1.6;overflow-wrap:anywhere}
+.creatorTile p:empty{margin:9px 0}
+.creatorTile>.between,.shareBar .row+.row{border-top:1px solid var(--line);padding-top:14px}
+.creatorTile>.between small{overflow-wrap:anywhere}
+.joinPeople{margin:24px 0;padding:18px 22px;background:#ecece7;border-radius:18px;font-size:.87rem;font-weight:700}
+.joinPeople span{flex:1}
+.joinPeople svg,.shareBar .text svg{color:#d8430c}
+.networkCounts{gap:20px;margin:18px auto 0;justify-content:center}
+.networkCounts .text,.networkCounts span{display:flex;flex-direction:column;gap:0;font-size:.8rem;color:#62635f;font-weight:600}
+.networkCounts strong{font-size:1.24rem;color:var(--ink)}
+.profileBanner .networkCounts{margin:16px 0}
+.profileBanner .pill{padding-inline:13px}
+.profileBanner h2{overflow-wrap:anywhere}
+.socialUpdate.profilePost{display:block;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.socialUpdate>small{display:block;margin-top:7px}
+.socialGrid .shareBar{padding:18px 22px;border:1px solid var(--line)}
+.shareBar .row+.row{margin-top:14px;padding-top:10px;justify-content:space-evenly}
+.myFace{flex:none;border-radius:50%}
+.shareBar .composeBtn{min-height:42px;background:var(--soft);border-radius:22px;padding:0 18px;font-weight:600;color:#5d5f58}
+.shareBar .text{min-height:34px}
+.feedNav{gap:26px;border-bottom:1px solid #dbdbd5}
+.feedNav button{position:relative;padding:8px 1px 14px;color:#6c6e66;font-size:.94rem}
+.feedNav .current{color:var(--ink)}
+.feedNav .current:after{position:absolute;bottom:-1px;left:0;right:0;content:"";height:3px;border-radius:4px;background:var(--orange)}
+.welcomeFeed{isolation:isolate;overflow:hidden;position:relative;border-radius:var(--radius);display:grid;align-items:end;padding:clamp(22px,3vw,40px);min-height:336px;color:white;background:#20211f}
+.welcomeFeed img,.welcomeFeed:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.welcomeFeed:before{content:"";background:linear-gradient(10deg,#11130df7 0%,#15161088 57%,#1818170d);z-index:-1}
+.welcomeFeed h2{font:400 clamp(2rem,4vw,3.1rem)/1.08 Anton,sans-serif;text-transform:uppercase;max-width:12em}
+.welcomeFeed p{margin:10px 0 20px;font-size:.95rem}
+.story>p,.copy{overflow-wrap:anywhere;white-space:pre-wrap}
+.story .identity .pill,.identity>.pill{padding:0 13px}
+.story .identity .person{min-width:0}
+.resultCard{display:flex;flex-direction:column;align-items:flex-start;isolation:isolate;overflow:hidden;position:relative;padding:clamp(18px,3vw,32px);background:#20211f;color:white;border-radius:18px;margin:15px 0;font-weight:600;font-size:.94rem;line-height:1.4;text-align:left;white-space:normal}
+.resultCard>svg{position:absolute;bottom:0;right:-3%;width:50%;height:100%;fill:none;stroke:#ff713d;stroke-width:1.35;z-index:-1;opacity:.8;mask-image:linear-gradient(90deg,transparent,#000)}
+.resultCard strong{font:400 clamp(1.85rem,4vw,3.3rem)/1.14 Anton,sans-serif;letter-spacing:.005em;text-transform:uppercase;margin:28px 0 5px;overflow-wrap:anywhere;max-width:89%}
+.resultCard .resultBrand{gap:8px;color:#ff8c58;font-size:.69rem;letter-spacing:.105em;text-transform:uppercase;font-weight:800}
+dialog .resultCard{padding:18px}
+dialog .resultCard strong{font-size:1.85rem}
+.dashShare{margin-top:14px}
+@media(max-width:780px){
+ .peopleTools{align-items:stretch;flex-direction:column;gap:12px}
+ .peopleTools .row{flex-wrap:wrap}
+ .peopleTools .libSelect{max-width:49%;min-width:0}
+ .peopleTools select{max-width:100%}
+ .joinPeople{padding:15px;gap:10px;font-size:.79rem}
+ .joinPeople>svg{display:none}
+ .shareBar .composeBtn{padding:0 12px;font-size:.85rem}
+ .socialGrid .shareBar{padding:14px 15px 10px}
+ .shareBar .text{font-size:.8rem;gap:6px}
+ .feedNav{gap:0;justify-content:space-around}
+ .feedNav button{font-size:.875rem}
+ .welcomeFeed{min-height:295px}
+ .exploreBar .segments button{padding:0 7px;font-size:clamp(.72rem,3.3vw,.82rem)}
+}
+@media(max-width:380px){
+ .shareBar .text{font-size:.76rem}
+ .shareBar .composeBtn{font-size:.79rem}
+ .profileBanner .pill{padding-inline:9px;font-size:.76rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ .resultCard path{animation:contour .9s var(--ease) both;stroke-dasharray:330}
+ @keyframes contour{from{stroke-dashoffset:330}to{stroke-dashoffset:0}}
+ .creatorTile{animation:studioIn .35s var(--ease)}
+}
