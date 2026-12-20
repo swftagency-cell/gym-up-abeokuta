@@ -58,11 +58,11 @@ function changePage(next){
 const signIn=()=>btn('uauth',I('LogIn')+'Sign in','primary wide')
 function memberLink(){return hub.me?person(hub.me,'Community profile',btn('xmember','Edit','pill')):btn('xmember','Community profile','text')}
 function requireMember(){if(hub.me)return true;publicProfile();return false}
-function publicProfile(){
+function publicProfile(resumeId=''){
  if(offline)return dialog('Connection needed',note('Shared features need a connection to Gym Up. Your local logs and drafts are safe.')+btn('xrefresh','Try again','primary wide'))
  if(!hub.signed)return uiAction('uauth')
  const m=hub.me?member(hub.me):{name:hub.userName||privateName(),role:'Member',bio:''}
- dialog(hub.me?'Edit community profile':'Create community profile',`<form id="xmember">${input('Display name','name',m.name||'','required minlength="2" maxlength="42"')}${choose('role','I’m here as a',['Member','Coach','Gym owner','Creator'],m.role||'Member')}${area('Bio','bio',m.bio,200)}${imageInput()}${note('Your display name, role, photo and bio will be public on Gym Up Abeokuta.')}${submit('Save profile')}</form>${btn('usignout',I('LogOut',17)+'Sign out','text wide')}`)
+ dialog(hub.me?'Edit community profile':'Create community profile',`<form id="xmember" data-resume="${E(resumeId)}">${resumeId?note("Your listing is private. Save your profile to return to the draft and publish it."):""}${input('Display name','name',m.name||'','required minlength="2" maxlength="42"')}${choose('role','I’m here as a',['Member','Coach','Gym owner','Creator'],m.role||'Member')}${area('Bio','bio',m.bio,200)}${imageInput()}${note('Your display name, role, photo and bio will be public on Gym Up Abeokuta.')}${submit('Save profile')}</form>${btn('usignout',I('LogOut',17)+'Sign out','text wide')}`)
 }
 let requestNo=0
 async function sync(){
@@ -80,9 +80,9 @@ async function sync(){
  loaded=true
 }
 async function update(d){
- const res=await fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1'},body:JSON.stringify(d)})
+ const res=await fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1','Accept':'application/json','X-Gym-Profile':scope},body:JSON.stringify(d)})
  const data=await res.json()
- if(!res.ok)throw Error(data.error||'Could not save changes.')
+ if(!res.ok)throw Error(data.error||data.message||'Could not save changes.')
  await sync()
  return data.id
 }
@@ -93,8 +93,8 @@ function homeShop(){return `<section class="crossroads">${btn('nav:Community',ph
 const warning=()=>offline?`<div class="issue">Offline · Showing examples and local records. ${btn('xrefresh','Retry','text')}</div>`:''
 function marketplace(){
  if(studio)return selling()
- if(!offline&&!items().some(x=>x.status==='Listed'))return head(I('Store',16)+'Gym Up shop','Marketplace',btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Store',18)+'Seller studio','primary tool'))+'<section class="campaign firstListing">'+photo('adaPlan')+'<div><div class="tag">For coaches &amp; gym owners</div><h2>Sell on Gym Up</h2><p>Share your training plans or list fitness gear.</p>'+btn('xstudio','Open seller studio','primary orange')+'</div></section>'+empty('New listings will appear here.')
- return head(I('Store',16)+'Gym Up shop','Marketplace',btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Plus',18)+'Sell on Gym Up','primary tool'))+warning()+`<section class="shelf">
+ if(!offline&&!items().some(x=>x.status==='Listed'))return head(I('Store',16)+'Gym Up shop','Marketplace',refresh()+btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Store',18)+'Seller studio','primary tool'))+'<section class="campaign firstListing">'+photo('adaPlan')+'<div><div class="tag">For coaches &amp; gym owners</div><h2>Sell on Gym Up</h2><p>Share your training plans or list fitness gear.</p>'+btn('xstudio','Open seller studio','primary orange')+'</div></section>'+(localShop.drafts.length?btn('xstudio','Private drafts ('+localShop.drafts.length+') · Open seller studio','pill wide'):empty('New listings will appear here.'))
+ return head(I('Store',16)+'Gym Up shop','Marketplace',refresh()+btn('xorders',I('Package',17)+'Orders','pill tool')+btn('xstudio',I('Plus',18)+'Sell on Gym Up','primary tool'))+warning()+`<section class="shelf">
  ${item('foundation')?.status==='Listed'?`<div class="campaign">${photo('adaPlan')}<div><div class="tag">${I('Zap',16,true)} Creator spotlight</div><h2>Strong Foundations</h2><p>4 weeks with Ada Okafor · Beginner</p>${btn('xitem:foundation','Preview plan','primary orange')}</div></div>`:''}
  <div class="tools"><div class="tabs">${['All',...categories].map(c=>btn('xcategory:'+c,c,c===category?'picked':'')).join('')}</div><div class="searchTools"><label class="search">${I('Search',17)}<input type="search" placeholder="Search shop" aria-label="Search shop" id="shopSearch" value="${E(term)}"></label>${btn('xsaveOnly',I('Bookmark',18,savedOnly),'round '+(savedOnly?'accent':''),'Saved items')}${refresh()}</div></div>
  <div class="between shelfTitle"><h2 id="collection"></h2><select id="sort" aria-label="Sort products">${['Featured','Price low to high','Price high to low'].map(x=>`<option ${x===orderBy?'selected':''}>${x}</option>`).join('')}</select></div>
@@ -158,12 +158,12 @@ function orderDetails(o){
 function selling(){
  let mine=(hub.items||[]).filter(x=>own(x.owner)),orders=sales()
  return head(btn('nav:Marketplace',I('ChevronLeft',16)+'Marketplace','text'),'Seller studio',refresh()+btn('xnew',I('Plus',18)+'New listing','primary tool'))+warning()+
- `<section class="two studio"><div><div class="card"><div class="between"><h2>Listings</h2>${btn('xmember',hub.me?'Edit profile':'Set up profile','pill')}</div>${[...localShop.drafts,...mine].map(x=>`<div class="orderRow">${visual(x)}<span class="grow"><b>${E(x.title)}</b><small>${cash(x.price)} · ${x.status}${x.stock!==null?' · '+E(x.stock)+' in stock':''}</small></span>${circle('xedit:'+x.id,'Pencil','Edit listing')}${x.status==='Draft'?circle('xdrop:'+x.id,'Trash2','Delete draft'):x.status!=='Review'?circle('xarchive:'+x.id,x.status==='Listed'?'EyeOff':'Eye',x.status==='Listed'?'Pause listing':'Relist'):''}</div>`).join('')||`<div class="starter">${photo('duffel')}<h3>Open your storefront</h3>${note('Offer your first training plan or a product from your gym. Save a draft before publishing.') }${btn('xnew','Create listing','primary orange')}</div>`}</div></div>
+ `<section class="two studio"><div><div class="card"><div class="between"><h2>Listings</h2>${btn('xmember',hub.me?'Edit profile':'Set up profile','pill')}</div>${[...localShop.drafts,...mine].map(x=>`<div class="orderRow">${visual(x)}<span class="grow"><b>${E(x.title)}</b><small>${cash(x.price)} · ${x.status==='Draft'?'Private draft · This device':x.status==='Listed'?'Public':x.status==='Review'?'Awaiting review':E(x.status)}${x.stock!==null?' · '+E(x.stock)+' in stock':''}</small></span>${x.status==='Draft'?btn('xedit:'+x.id,'Resume','pill accent'):circle('xedit:'+x.id,'Pencil','Edit listing')}${x.status==='Draft'?circle('xdrop:'+x.id,'Trash2','Delete draft'):x.status!=='Review'?circle('xarchive:'+x.id,x.status==='Listed'?'EyeOff':'Eye',x.status==='Listed'?'Pause listing':'Relist'):''}</div>`).join('')||`<div class="starter">${photo('duffel')}<h3>Open your storefront</h3>${note('Offer your first training plan or a product from your gym. Save a draft before publishing.') }${btn('xnew','Create listing','primary orange')}</div>`}</div></div>
  <div class="card"><h2>Sales</h2><div class="totals"><div><strong>${orders.filter(o=>o.status==='Requested').length}</strong>New requests</div><div><strong>${orders.filter(o=>['Released','Collected'].includes(o.status)).length}</strong>Fulfilled</div></div>${orders.map(orderRow).join('')||empty('Order requests will appear here.') }${note('Accept a request, coordinate payment in the private order thread and release the plan or arrange pickup.')}</div></section>`
 }
 function listingEditor(x={}){
  let live=x.status&&x.status!=='Draft',cat=x.category||'Plans'
- dialog(live?'Edit listing':'New listing',`<form id="xitem" data-id="${x.id||''}">
+ dialog(live?'Edit listing':x.id?'Review private draft':'New listing',`<form id="xitem" data-id="${x.id||''}">
  ${live?`<input type="hidden" name="category" value="${cat}"><div class="statusline">${cat}</div>`:choose('category','What are you selling?',categories,cat)}
  ${input('Title','title',x.title||'','required minlength="3" maxlength="60" placeholder="e.g. Four-week strength plan"')}
  <div class="fields">${input('Price (₦)','price',x.price||'','type="number" min="1" max="100000000" required')}<label id="quantity">Available stock<input name="stock" value="${x.stock??1}" min="1" max="9999" type="number"></label></div>
@@ -182,7 +182,7 @@ function listingFields(){
  const cat=f.elements.category.value,isPlan=cat==='Plans'
  $('#program').hidden=!isPlan;$('#quantity').hidden=isPlan;$('#regulated').hidden=cat!=='Supplements'
  f.elements.stock.disabled=isPlan;f.elements.stock.required=!isPlan;f.elements.content.disabled=!isPlan;f.elements.content.required=isPlan
- f.querySelector('[type=submit]').textContent=cat==='Supplements'?'Submit for review':item(f.dataset.id)?'Save changes':'Publish listing'
+ f.querySelector('[type=submit]').textContent=!hub.me?'Continue to profile':cat==='Supplements'?'Submit for review':item(f.dataset.id)?'Save changes':'Publish listing'
 }
 function community(){
  if(!offline&&!posts().length&&feed==='For you')return head(I('Users',17)+'Gym Up network','Community',refresh()+btn('xfeed:People','People','pill tool'))+'<section class="campaign firstListing">'+photo('squad')+'<div><div class="tag">Abeokuta · Community</div><h2>Start the crew</h2><p>Share your first workout or find a training partner.</p>'+btn('xpost','Write the first post','primary orange')+'</div></section>'
@@ -268,14 +268,14 @@ function hubAction(a,id){task(async()=>{
  case 'xitem':detail(x);break
  case 'xcheckout':checkout(x);break
  case 'xstudio':closeModal();if(page!=='Marketplace')action('nav','Marketplace');studio=true;render();window.scrollTo(0,0);break
- case 'xnew':listingEditor();break
+ case 'xnew':if(!hub.signed){publicProfile();return}listingEditor();break
  case 'xedit':listingEditor(x||localShop.drafts.find(z=>z.id===id));break
  case 'xarchive':await update({op:'archive',id});finishHub('Listing updated');break
  case 'xdrop':confirmAction('Delete draft?','This draft is only stored on this device.','xdropYes:'+id,'Delete');break
  case 'xdropYes':localShop.drafts=localShop.drafts.filter(z=>z.id!==id);persist();finishHub('Draft deleted');break
  case 'xdraft':{
   const form=$('#xitem');if(!form.reportValidity())return
-  await saveDraft(form);finishHub('Draft saved');break}
+  await saveDraft(form);finishHub('Private draft saved on this device');break}
  case 'xorders':await sync();render();dialog('Orders',`<h3>Purchases</h3>${purchases().map(orderRow).join('')||empty('No purchases yet.')}<h3>Sales</h3>${sales().map(orderRow).join('')||empty('No requests yet.')}${btn('xstudio','Seller studio','primary wide')}`);break
  case 'xpay':case 'xverify':{
   const r=await fetch('/api/checkout/'+encodeURIComponent(id)+(a==='xverify'?'/verify':''),{method:'POST',headers:{Accept:'application/json','X-Gym-Profile':scope}})
@@ -317,16 +317,23 @@ async function saveDraft(form){
 function hubSubmit(form,f){task(async()=>{
  const id=form.dataset.id,x=item(id),{file,...values}=f
  switch(form.id){
- case 'xmember':await update({op:'member',...values,image:await picture(file)});finishHub('Profile saved');break
+ case 'xmember':{
+  const resume=localShop.drafts.find(d=>d.id===form.dataset.resume)
+  await update({op:'member',...values,image:await picture(file)})
+  if(resume&&hub.me){render();listingEditor(resume);toast('Profile saved. Review your draft and publish when ready.')}
+  else finishHub('Profile saved')
+  break}
  case 'xpost':await update({op:'post',...values,image:await picture(file)});if(page!=='Community')action('nav','Community');feed='For you';finishHub('Update published');break
  case 'xflag':if(!hub.signed||post(id)?.demo){localShop.hidden.push(id);persist()}else{if(!requireMember())return;await update({op:'flag',id,...values})}finishHub('Reported and hidden');break
  case 'xreply':if(!hub.signed||post(id)?.demo){localShop.comments.push({local:true,body:f.body,post:id});persist()}else{if(!requireMember())return;await update({op:'reply',id,body:f.body})}finishHub('Comment added');break
  case 'xitem':{
+  if(!hub.signed){publicProfile();return}
   const draft=x?null:await saveDraft(form)
-  if(!hub.me){publicProfile();modal.insertAdjacentHTML('beforeend',note('Your draft is saved. Return to Seller studio after setting up your profile.'));return}
-  await update({...values,id:x?.id,op:'item',image:draft?.image||await picture(file)})
+  if(!hub.me){publicProfile(draft?.id);return}
+  const savedId=await update({...values,id:x?.id,op:'item',image:draft?.image||await picture(file)})
+  const saved=hub.items?.find(row=>row.id===savedId)
   if(draft){localShop.drafts=localShop.drafts.filter(z=>z.id!==draft.id);persist()}
-  finishHub(f.category==='Supplements'?'Submitted for NAFDAC review':'Listing published');break}
+  finishHub(!saved||offline?'Saved. Refresh Seller studio to check visibility.':saved.status==='Review'?'Awaiting review · Only you and reviewers can see this':saved.status==='Listed'?'Published · Visible to everyone':'Saved · Listing paused');break}
  case 'xcheckout':{
   const qty=+(f.qty||1)
   let oid
