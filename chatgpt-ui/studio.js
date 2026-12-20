@@ -88,9 +88,9 @@ function mapPanel(){
  <section class="zoneResults"><div class="between"><h2>${focusZone}</h2><small>${matches.length} exercises</small></div>${matches.map(exerciseCard).join('')}</section></div>`
 }
 
-const sessionTitle=s=>s.solo||plans[s.plan].slice(0,2).join(' ')
-const sessionNames=s=>s.solo?[s.solo]:plans[s.plan][5]
-const timedPlan=s=>[2,4].includes(s.plan)
+const sessionTitle=s=>s.dayPlan?.title||s.solo||plans[s.plan].slice(0,2).join(' ')
+const sessionNames=s=>s.dayPlan?s.dayPlan.moves.map(m=>m.name):s.solo?[s.solo]:plans[s.plan][5]
+const timedPlan=(s,j=s.active)=>s.dayPlan?pgTimed(s.dayPlan.moves[j].name):[2,4].includes(s.plan)
 const targetRows=i=>i===2||i===4?1:[3,5,6].includes(i)?2:3
 const targetAmount=i=>i===2?300:i===4?180:targetRows(i)===2?8:10
 const planDose=i=>targetRows(i)===1?targetAmount(i)/60+' min':targetRows(i)+' sets × '+targetAmount(i)+' reps'
@@ -102,6 +102,10 @@ function prepareSets(s){
  if(s.logs)return
  s.unit=prefs().unit==='lb'?'lb':'kg'
  s.logs=sessionNames(s).map((name,j)=>{
+  if(s.dayPlan){
+   const m=s.dayPlan.moves[j]
+   return Array.from({length:m.sets},()=>({weight:m.kg?showWeight(m.kg,s.unit):'',amount:m.amount,done:false}))
+  }
   const last=priorRows(name)
   return Array.from({length:targetRows(s.plan)},(_,k)=>{
    const prev=last[k]
@@ -115,7 +119,7 @@ function finishedSets(s){
  prepareSets(s)
  return s.logs.flatMap((rows,j)=>rows.filter(r=>r.done).map(r=>{
   const exercise=sessionNames(s)[j]
-  if(timedPlan(s))return {exercise,seconds:+r.amount}
+  if(timedPlan(s,j))return {exercise,seconds:+r.amount}
   const row={exercise,reps:+r.amount}
   if(+r.weight)row.kg=Number((r.weight/(s.unit==='lb'?mlbs:1)).toFixed(5))
   return row
@@ -134,7 +138,7 @@ function recapSets(s){
  return setSummary(rows)+(remaining?note(remaining+' unchecked '+(remaining===1?'set stays':'sets stay')+' out of your log.'):'')+btn('fitReturn',I('ArrowLeft',15)+'Review sets','text')
 }
 function routine(i,running=false){
- const [a,b,img,min,level,moves]=plans[i],s=state.session
+ const [a,b,img,min,level,moves]=plans[i]||[],s=state.session
  if(!running){
   dialog(a+' '+b,photo(img,'cover')+note(min+' minutes · '+level+' · '+moves.length+' exercises')+
    btn(s?.plan===i?'resumeSession':'start:'+i,I('Play',15,true)+(s?.plan===i?s.solo?'Resume exercise':'Resume workout':'Start workout'),'primary wide orange')+
@@ -154,6 +158,7 @@ function drawTracker(s){
  $('#tracker').innerHTML=`<div class="between live"><div><strong id="timer">${timeText()}</strong><small>${count} of ${all.length} sets</small></div>${btn('pause',I(s.start?'Pause':'Play',15)+(s.start?'Pause':'Resume'),'primary')}</div>
  <div class="setMeter"><div style="width:${100*count/all.length}%"></div></div>
  <div class="setTitle"><div><small>Exercise ${j+1} / ${names.length}</small><h3>${name}</h3></div>${btn('fitWatch',demoThumb(name),'watchSet','Watch '+name)}</div>
+ ${s.dayPlan?pgGuidance(s):''}
  ${last.length?'<p class="lastTime">Last time · '+E(last.map(x=>setValue(x,s.unit)).join('  ·  '))+'</p>':''}
  <div class="setTable ${weight?'loaded':''}">
  <div class="setRow setHead"><span>Set</span>${weight?'<span>'+s.unit+'</span>':''}<span>${time?'Seconds':'Reps'}</span><span>Done</span></div>
@@ -228,7 +233,7 @@ function studioAction(a,arg){
     }
    }
    row.done=!row.done
-   s.restUntil=row.done&&!timedPlan(s)&&s.logs.flat().some(x=>!x.done)?Date.now()+60000:0
+   s.restUntil=row.done&&(s.dayPlan||!timedPlan(s))&&s.logs.flat().some(x=>!x.done)?Date.now()+(s.dayPlan?s.dayPlan.moves[j].rest:60)*1000:0
    break
   }
  }

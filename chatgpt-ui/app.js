@@ -49,13 +49,13 @@ const logButton=()=>btn('log',I('Plus',19)+'Log workout','primary','Log workout'
 function home(){
  const hour=date().getHours()
  return head(I('CalendarDays',16)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),`Good ${hour<12?'morning':hour<17?'afternoon':'evening'}, ${E(privateName().split(' ')[0])}`,(streak()?btn('streak',I('Flame',23,true)+streak()+'-day streak','streak'):'')+logButton())+
- widgetPanel()
+ pgToday()+widgetPanel()
 }
 function hero(){
  let [a,b,pic,min,level,moves]=plans[slide]
  const solo=state.session?.plan===slide&&state.session.solo
  if(solo){a=escapeHTML(solo);b='';moves=[solo];pic=plans[slide][2]}
- return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} Today's workout</div><h2>${a}<br>${b}</h2>
+ return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} ${allProgrammes().some(inProgress)?'Other workouts':"Today's workout"}</div><h2>${a}<br>${b}</h2>
  <div class="meta"><span>${I('Clock3',17)}${solo?'In progress':min+' min'}</span><span>${I('Dumbbell',18)}${moves.length} exercise${solo?'':'s'}</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
  <div class="row">${btn(state.session?.plan===slide?'resumeSession':'start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
  <div class="carousel">${plans.map((p,i)=>btn('slide:'+i,'',i===slide?'current':'','Show '+p[0]+' '+p[1])).join('')}</div>
@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('pg'))return programmeAction(a,arg)
  if(a.startsWith('look'))return appearanceActions(a,arg)
  if(a.startsWith('social'))return socialAction(a,arg)
  if(a.startsWith('fit'))return studioAction(a,arg)
@@ -136,7 +137,7 @@ function action(a,arg){
  case 'resumeSession':if(!s)return;if(!s.start)s.start=Date.now();return action('start',s.plan)
  case 'start':
  if(s&&s.plan!==i){dialog('Workout in progress',note('Finish or discard your current session before starting another.')+btn('resumeSession','Return to workout','primary wide'));break}
- slide=i;state.session??={plan:i,start:Date.now(),time:0,done:[]};save();render();routine(i,true);break
+ if(i>=0)slide=i;state.session??={plan:i,start:Date.now(),time:0,done:[]};save();render();routine(i,true);break
  case 'pause':if(s.start){s.time+=Date.now()-s.start;s.start=0}else s.start=Date.now();save();routine(s.plan,true);break
  case 'discard':confirmAction('Discard workout?','This clears your timer and completed exercises.','discardYes','Discard');break
  case 'discardYes':state.session=null;commit();break
@@ -172,7 +173,7 @@ function action(a,arg){
  case 'regionClear':selectArea('');break
  case 'delivery':shopMode=arg;if(category==='Plans'&&arg!=='All')category='All';render();break
  case 'movement':movementView(exercises[i]);break
- case 'libView':trainFilter.view=arg;trainFilter.saved=false;render();break
+ case 'libView':replaceRoute(arg==='Programmes'?'Workouts/programmes':'Workouts');trainFilter.view=arg;trainFilter.saved=false;render();break
  case 'libSaved':trainFilter.saved=!trainFilter.saved;render();break
  case 'keepPlan':toggle(state.routines??=[],workoutKey(i));save();render();toast(state.routines.includes(workoutKey(i))?'Saved on this device':'Workout removed from saved');break
  case 'libReset':Object.assign(trainFilter,{query:'',kit:'Equipment',level:'Level',limit:'Any length',saved:false});render();break
@@ -202,7 +203,7 @@ function action(a,arg){
  default:if(a.startsWith('u')&&a!=='upload')uiAction(a,arg);else if(a.startsWith('x'))hubAction(a,arg);else if(a.startsWith('p'))personalAction(a,arg);else scanAction(a,arg)
  }
 }
-function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
+function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.dayPlan?pgCategory(s.dayPlan):s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-do]');if(el)action(...el.dataset.do.split(':'))})
 document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.value;$('.weekly').innerHTML=activity()}})
 document.addEventListener('submit',e=>{
@@ -211,7 +212,11 @@ document.addEventListener('submit',e=>{
  switch(form.id){
  case 'log':{
   const entry={...f,mins:+f.mins,category:f.category||'Strength'}
-  if(form.dataset.finish==='true')entry.setLog=finishedSets(state.session)
+  if(form.dataset.finish==='true'){
+   const s=state.session
+   entry.setLog=finishedSets(s)
+   if(s.programmeId)Object.assign(entry,{programmeId:s.programmeId,programmeDay:s.programmeDay})
+  }
   state.workouts.unshift(entry)
   if(form.dataset.finish==='true')state.session=null
   saveEntry('workouts',entry)

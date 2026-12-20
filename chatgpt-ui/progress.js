@@ -69,7 +69,7 @@ function recordRequest(op){
  const workout=op.kind==='workouts',url=workout?'/api/workouts':'/api/nutrition/meals'
  if(op.remove)return [url+'/'+encodeURIComponent(op.remove),null]
  const e=op.entry, common={clientIdempotencyKey:e.idem,day:e.day}
- if(workout)return [url,{...common,title:e.title,category:e.category||'Strength',durationMin:e.mins,setLog:e.setLog}]
+ if(workout)return [url,{...common,title:e.title,category:e.category||'Strength',durationMin:e.mins,setLog:e.setLog,programmeId:e.programmeId,programmeDay:e.programmeDay}]
  return [url,{...common,mealType:(e.slot||'Lunch').toUpperCase(),source:op.source,userConfirmed:true,
   items:[{name:e.name,quantity:1,unitLabel:e.grams?e.grams+' g':'1 serving',caloriesKcal:e.kcal,proteinG:e.p||0,carbsG:e.c||0,fatG:e.f||0}]}]
 }
@@ -87,6 +87,10 @@ async function flushProgress(){
     if(!id)throw Error('Waiting for confirmation')
     const row=state[op.kind].find(e=>e.idem===op.entry.idem)
     if(row)row.serverId=id
+    if(op.entry.programmeId){
+     await sync()
+     if(appReady&&!modal.open&&['Today','Workouts'].includes(page))render()
+    }
     for(const next of pending)if(next.remove&&next.idem===op.entry.idem)next.remove=id
     localStorage.setItem(deviceKey('logs'),JSON.stringify(state))
    }

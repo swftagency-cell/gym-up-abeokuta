@@ -19,15 +19,16 @@ function readRoute(){
 }
 function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
 async function refreshSharedPages(){
- if(!['Marketplace','Creators','Community'].includes(page)||working||modal.open||!appReady)return
+ if(!['Marketplace','Creators','Community','Workouts','Today'].includes(page)||working||modal.open||!appReady)return
  await sync()
- if(['Marketplace','Creators','Community'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
+ if(['Marketplace','Creators','Community','Workouts','Today'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedPages()})
 function openScreen(name){
+ if(name==='Workouts'&&location.hash==='#Workouts/programmes')trainFilter.view='Programmes'
  closeModal();page=name;week=0;studio=false
  applyOptions();render()
- if(['Marketplace','Community','Creators'].includes(name))refreshSharedPages()
+ if(['Marketplace','Community','Creators','Workouts','Today'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
   if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
@@ -78,7 +79,7 @@ function loadDevice(){
   state.visits=Object.fromEntries(Object.entries(state.visits).filter(([x])=>!/^\d+$/.test(x)))
  }
  localShop=localRead('shop',freshShop())
- slide=state.session?.plan??recommendation({...prefs(),place:state.place})
+ slide=state.session?.dayPlan?0:state.session?.plan??recommendation({...prefs(),place:state.place})
  applyOptions()
 }
 
@@ -125,7 +126,7 @@ function menuSheet(){
  <div class="quickAppearance">${themeControl()}</div>
  <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
  ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Manage visits, supplements & reports'):''}
- ${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
+ ${tile('pgStudio','Layers','Creator Studio')}${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
  ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or switch role','primary wide')}</div>`)
  modal.classList.add('sheet')
 }
@@ -266,7 +267,7 @@ function help(){
 function resetDevice(){
  if(pending.length){toast('Sync pending changes before clearing this device.');return}
  clearHealth();clearLocalShop()
- localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
+ localStorage.removeItem(deviceKey('programmeDraft'));localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
  if(hub.signed){location.reload();return}
  state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0
  destination='';flowReturn='';draft=null;startSurvey()
@@ -403,7 +404,7 @@ function nextStep(){
  const again=!!state.onboarded
  state.personal={...prefs(),fullName:draft.name.trim(),focus:draft.focus,experience:draft.experience}
  state.place=draft.place;state.name=draft.name.trim().split(' ')[0];state.goal=draft.sessions;state.onboarded=true
- slide=state.session?.plan??recommendation(draft)
+ slide=state.session?.dayPlan?0:state.session?.plan??recommendation(draft)
  save();dropSurvey()
  const target=again?'Settings':destination||'Today'
  destination='';flowReturn=''
