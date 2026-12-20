@@ -38,6 +38,8 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
+    use TrainingProgrammes;
+
     public function feed(Request $request): JsonResponse
     {
         $user = CurrentUser::resolveExplicit($request);
@@ -311,6 +313,7 @@ class ChatGptHubController extends Controller
 
         return response()->json([
             'backend' => 'laravel-php',
+            'programmes' => $this->programmes($user, $meId),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
             'requiresCheckout' => config('gymup.require_test_checkout'),
@@ -352,6 +355,10 @@ class ChatGptHubController extends Controller
 
         $op = (string) $request->input('op', '');
         $myMember = HubMember::where('user_id', $user->id)->first();
+
+        if ($op === 'programme') {
+            return $this->changeProgramme($request, $user, $myMember);
+        }
 
         // 1. Create or update public community profile
         if ($op === 'member') {

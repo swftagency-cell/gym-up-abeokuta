@@ -69,6 +69,8 @@ class WorkoutController extends Controller
             'title' => ['required', 'string', 'min:1', 'max:100'],
             'category' => ['nullable', Rule::in(['Strength', 'Cardio', 'Mobility', 'Group Class', 'Recovery'])],
             'day' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.now(Lagos::TZ)->toDateString()],
+            'programmeId' => 'nullable|ulid',
+            'programmeDay' => 'required_with:programmeId|integer|between:0,47',
             'setLog' => ['sometimes', 'array', 'list', 'max:160'],
             'setLog.*' => ['array:exercise,kg,reps,seconds'],
             'setLog.*.exercise' => ['required', 'string', 'max:80'],
@@ -116,6 +118,19 @@ class WorkoutController extends Controller
                 'source' => 'SELF_REPORTED',
                 'client_idempotency_key' => $validated['clientIdempotencyKey'] ?? null,
             ]);
+
+            // A retry or a second device can never advance the same day twice.
+            if (!empty($validated['programmeId']) && !empty($validated['setLog'])) {
+                $join = DB::table('programme_members')->where('user_id', $user->id)
+                    ->where('programme_id', $validated['programmeId'])->whereNotNull('snapshot')
+                    ->where('completed', $validated['programmeDay'])->whereIn('status', ['active','paused']);
+                $row = (clone $join)->lockForUpdate()->first();
+                if ($row) {
+                    $next = $row->completed + 1;
+                    $join->update(['completed'=>$next,'next_date'=>null,
+                        'status'=>$next >= count(json_decode($row->snapshot)->days) ? 'finished' : $row->status]);
+                }
+            }
 
             $weeklyCount = WorkoutSession::where('user_id', $user->id)
                 ->whereBetween('performed_at', [$week['start'], $week['end']])
