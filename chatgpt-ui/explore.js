@@ -95,16 +95,17 @@ function priceFor(g){
  return '₦'+number(g.price)+(g.passDays===1?' / day':g.passDays?' / '+g.passDays+' days':'')
 }
 function gymCards(){
- const matching=gymList().filter(g=>inPlace(gymArea(g))&&(!displaySaved||state.saved.includes(g.id))&&(gymFilter==='All'||g.type===gymFilter)&&termsMatch([g.name,g.area,g.locality,g.address,g.features,...(g.equipment||[])].join(' '),gymQuery))
+ const matching=gymList().filter(g=>clubFilter(g)&&inPlace(gymArea(g))&&(!displaySaved||state.saved.includes(g.id))&&(gymFilter==='All'||g.type===gymFilter)&&termsMatch([g.name,g.area,g.locality,g.address,g.features,...(g.amenities||[]),...(g.equipment||[])].join(' '),gymQuery))
+ if(!matching.length&&(clubPrice||clubFeature))return empty('No gyms match these filters.')+btn('resetGyms','Clear filters','pill')
  if(!matching.length)return `<div class="blank locationBlank">${I('MapPin',30)}<h3>${displaySaved?'No saved gyms here':gymQuery||gymFilter!=='All'?'No matching gyms':'No verified gyms here yet'}</h3><p>${E(browseArea||'All Nigeria')}</p>${btn('resetGyms',displaySaved||gymQuery||gymFilter!=='All'?'Clear filters':browseArea?'View all Nigeria':'Browse workouts','pill')}</div>`
  return `<section class="three">${matching.map(g=>{
   const id=E(g.id),booking=gymBookingFor(g)
-  const cta=g.isClosed?'Closed':booking?(booking.status==='CONFIRMED'?'Confirmed · ':booking.status==='LOCAL'?'Reminder · ':'Requested · ')+pretty(booking.day):'View gym'
-  return `<div class="card gym">${btn('gym:'+id,photo(g.pic||'gym0')+'<span><strong>'+E(g.name)+'</strong><small>'+I('MapPin',15)+E(gymArea(g))+'</small></span>','local')}<div class="between"><b>${priceFor(g)}</b>${btn('save:'+id,I('Bookmark',19,state.saved.includes(g.id)),'round','Toggle bookmark for '+E(g.name))}</div>${btn('gym:'+id,cta,'primary wide')}</div>`
+  const cta=g.isClosed?'Closed':booking?(branchStatus[booking.status]||'Visit')+' · '+pretty(booking.day):'View gym'
+  return `<div class="card gym">${btn('gym:'+id,clubPic(g)+'<span><strong>'+E(g.name)+'</strong><small>'+I('MapPin',15)+E(gymArea(g))+'</small></span>','local')}${verified(id)}<div class="between"><b>${priceFor(g)}</b>${btn('save:'+id,I('Bookmark',19,state.saved.includes(g.id)),'round','Toggle bookmark for '+E(g.name))}</div>${btn('gym:'+id,cta,'primary wide')}${btn('brPick:'+id,clubCompare.includes(g.id)?'Remove from comparison':'Compare','wide text')}</div>`
  }).join('')}</section>`
 }
 function discover(){
- return head('Gym directory','Find gyms',btn('saved',I('Bookmark',18,displaySaved)+'Saved','primary '+(displaySaved?'orange':''),'Saved gyms'))+exploreBar()+
+ return head('Gym directory','Find gyms',btn('saved',I('Bookmark',18,displaySaved)+'Saved','primary '+(displaySaved?'orange':''),'Saved gyms'))+exploreBar()+clubTools()+
  `<div class="gymTools"><label class="search wideSearch">${I('Search',18)}<input id="gymQuery" type="search" placeholder="Gym or equipment" aria-label="Search gyms" value="${E(gymQuery)}"></label><div class="filters">${['All','Strength','Cardio','Classes'].map(t=>btn('filter:'+t,t,t===gymFilter?'active':'')).join('')}</div></div>${state.legacyGymChoices?note('Saved gyms and local reminders from the old directory need confirmation. Please save the branches you still use. ')+btn('ackGyms','Got it','text'):''}<div id="gymCards">${gymCards()}</div>`
 }
 
