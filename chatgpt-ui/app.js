@@ -12,7 +12,10 @@ const plans=[
  ['Lower Body','Power','lower',40,'Intermediate',['Goblet squat','Reverse lunge','Hip thrust','Romanian deadlift','Calf raise','Step-up']],
  ['Cardio','Intervals','run',25,'Beginner',['Warm-up walk','Easy jog','Brisk walk','Steady run','Cool-down walk']],
  ['Full Body','Basics','warm',20,'Beginner',['Chair squat','Wall push-up','Glute bridge','Bird dog','Standing calf raise']],
- ['Mobility','Reset','flex',15,'Beginner',['Shoulder rolls','Cat-cow','Seated rotations','Hip circles','Ankle circles']]
+ ['Mobility','Reset','flex',15,'Beginner',['Shoulder rolls','Cat-cow','Seated rotations','Hip circles','Ankle circles']],
+ ['Pull','Essentials','upper',15,'Beginner',['Dumbbell row','Biceps curl','Reverse fly']],
+ ['Bodyweight','Flow','warm',15,'Beginner',['Reverse lunge','Wall push-up','Glute bridge','Bird dog','Calf raise']],
+ ['Dumbbell','Circuit','lower',25,'Intermediate',['Goblet squat','Dumbbell row','Shoulder press','Romanian deadlift','Biceps curl']]
 ]
 const fallbackGyms=[
  {id:'forge',name:'Forge Fitness',area:'Oke-Ilewo',price:22000,type:'Strength',features:'Free weights, squat racks and locker rooms',hours:'6 am – 9 pm',pic:'gym0'},
@@ -38,7 +41,7 @@ function render(){
  if(isEntry())return entryView()
  document.body.classList.remove('entrance')
  headerView()
- main.innerHTML=({Settings:settingsPage,Dashboard:personalDashboard,Today:home,Workouts:workouts,Nutrition:nutritionPage,Discover:discover,Community:community,Marketplace:marketplace})[page]()
+ main.innerHTML=({Settings:settingsPage,Dashboard:personalDashboard,Today:home,Workouts:workouts,Nutrition:nutritionPage,Discover:discover,Community:community,Creators:creators,Marketplace:marketplace})[page]()
  shelfTitle();if(page==="Dashboard")explorePoint(pickedDay)
 }
 function streak(){let n=0,i=state.workouts.some(w=>w.day===key())?0:1;while(state.workouts.some(w=>w.day===key(-i++)))n++;return n}
@@ -50,9 +53,11 @@ function home(){
 }
 function hero(){
  let [a,b,pic,min,level,moves]=plans[slide]
+ const solo=state.session?.plan===slide&&state.session.solo
+ if(solo){a=escapeHTML(solo);b='';moves=[solo];pic=plans[slide][2]}
  return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} Today's workout</div><h2>${a}<br>${b}</h2>
- <div class="meta"><span>${I('Clock3',17)}${min} min</span><span>${I('Dumbbell',18)}${moves.length} exercises</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
- <div class="row">${btn('start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${btn('details:'+slide,'View plan','view')}</div></div>
+ <div class="meta"><span>${I('Clock3',17)}${solo?'In progress':min+' min'}</span><span>${I('Dumbbell',18)}${moves.length} exercise${solo?'':'s'}</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
+ <div class="row">${btn('start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
  <div class="carousel">${plans.map((p,i)=>btn('slide:'+i,'',i===slide?'current':'','Show '+p[0]+' '+p[1])).join('')}</div>
  <div class="heroNav">${circle('slide:'+((slide+plans.length-1)%plans.length),'ChevronLeft','Previous workout')}${circle('slide:'+((slide+1)%plans.length),'ChevronRight','Next workout')}</div>`
 }
@@ -84,9 +89,9 @@ function challenge(){
  ${state.joined?`<div class="between result"><b>${done} / 16 days</b><small>${Math.min(100,Math.round(100*done/16))}%</small></div>${bar(done*100/16)}`:btn('join','Join challenge','primary')}</div>`
 }
 function nearby(){
- const g=gymList()[0]
- if(!g)return '<div class="card nearby"><div class="between"><h2>Gyms nearby</h2></div>'+btn('nav:Discover',photo('gym0')+'<span><strong>Abeokuta</strong><small>Partner gyms coming soon</small></span>','local')+'</div>'
- return `<div class="card nearby"><div class="between"><h2>Gyms nearby</h2>${btn('nav:Discover','View all','text')}</div><button type="button" class="local" data-do="gym:0">${photo(g.pic||'gym0')}<span><strong>${escapeHTML(g.name)}</strong><small>${I('MapPin',15)} ${escapeHTML(g.area)}, Abeokuta</small></span></button></div>`
+ const g=gymList().find(g=>inPlace(gymArea(g)))
+ return '<div class="card nearby"><div class="between"><h2>Find a gym</h2>'+btn('nav:Discover','View all','text')+'</div>'+
+ btn(g?'gym:'+E(g.id):'nav:Discover',photo(g?.pic||'gym0')+'<span><strong>'+E(g?.name||browseArea||'Explore Nigeria')+'</strong><small>'+I('MapPin',15)+E(g?gymArea(g):'Search by area or city')+'</small></span>','local')+'</div>'
 }
 
 const input=(label,name,value='',attrs='')=>`<label>${label}<input name="${name}" value="${escapeHTML(value)}" ${attrs}></label>`
@@ -94,11 +99,7 @@ const submit=t=>`<button class="primary wide orange" type="submit">${t}</button>
 const note=text=>`<p class="note">${text}</p>`
 const empty=text=>`<div class="empty">${text}</div>`
 const listItem=(icon,title,sub,action='')=>`<div class="item"><div class="symbol">${I(icon)}</div><div class="grow"><b>${escapeHTML(title)}</b><small>${escapeHTML(sub)}</small></div>${action}</div>`
-function historyRows(day){return state.workouts.map(({title,day:d,mins},i)=>!day||day===d?listItem('Dumbbell',title,pretty(d)+' · '+mins+' min',circle('xshare:'+i,'Share2','Share workout')+circle('deletework:'+i,'Trash2','Remove workout')):'').join('')||empty('No workouts logged yet.')}
-function workouts(){
- return head('Training library','Workouts',logButton())+`<section class="three">${plans.map(([a,b,pic,min,level,moves],i)=>`<button type="button" class="local plan" data-do="details:${i}">${photo(pic)}<span><strong>${a} ${b}</strong><small>${min} min · ${moves.length} exercises · ${level}</small></span></button>`).join('')}</section>
- ${planLibrary()}<section class="two"><div class="card weekly">${activity()}</div><div class="card"><h2>Workout history</h2>${historyRows()}</div></section>`
-}
+function historyRows(day){return state.workouts.map(({title,day:d,mins,setLog},i)=>!day||day===d?listItem('Dumbbell',title,pretty(d)+' · '+mins+' min'+(setLog?.length?' · '+setLog.length+(setLog.length===1?' set':' sets'):''),(setLog?.length?circle('fitHistory:'+i,'ClipboardList','View sets for '+escapeHTML(title)):'')+circle('xshare:'+i,'Share2','Share workout')+circle('deletework:'+i,'Trash2','Remove workout')):'').join('')||empty('No workouts logged yet.')}
 function mealRowHtml(m,i,includeDate=false){
  const slot=m.slot?`<span class="slotTag">${escapeHTML(m.slot)}</span>`:''
  const sub=(includeDate?pretty(m.day)+' · ':'')+m.kcal+' kcal · '+m.p+'g protein'+(m.c!=null?' · '+m.c+'g carbs':'')+(m.grams?' · '+m.grams+' g':'')
@@ -111,35 +112,20 @@ function nutritionPage(){
  <div class="fields" style="margin-top:12px">${btn('scan',I('ScanLine')+'Scan meal photo','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
  ${state.meals.some(m=>m.day!==key())?'<h3>Earlier meals</h3>'+state.meals.map((m,i)=>m.day!==key()?mealRowHtml(m,i,true):'').join(''):''}</div></section>`
 }
-function gymBookingFor(g,i){
+function gymBookingFor(g){
  const serverBooking=typeof hub!=='undefined'&&hub.myVisits?.find(v=>v.gymId===g.id)
  if(serverBooking)return {day:serverBooking.day,status:serverBooking.status}
- if(state.visits[i])return {day:state.visits[i],status:'LOCAL'}
+ if(state.visits[g.id])return {day:state.visits[g.id],status:'LOCAL'}
  return null
-}
-function discover(){
- const allGyms=gymList()
- if(!allGyms.length)return head(I('MapPin',16)+'Abeokuta, Nigeria','Discover gyms')+'<section class="campaign firstListing">'+photo('gym0')+'<div><div class="tag">Gym directory</div><h2>Train nearby</h2><p>Local gyms will appear here once verified. In the meantime, choose a workout you can do anywhere.</p>'+btn('nav:Workouts','Browse workouts','primary orange')+'</div></section>'
- return head(I('MapPin',16)+'Abeokuta, Nigeria','Discover gyms',btn('saved',I('Bookmark',18,displaySaved)+'Saved','primary '+(displaySaved?'orange':''),'Saved gyms'))+
- `<div class="filters">${['All','Strength','Cardio','Classes'].map(t=>btn('filter:'+t,t,t===gymFilter?'active':'')).join('')}</div><section class="three">${allGyms.map((g,i)=>{
-  if((gymFilter!=='All'&&gymFilter!==g.type)||(displaySaved&&!state.saved.includes(i)))return ''
-  const booking=gymBookingFor(g,i)
-  const ctaLabel=booking?(booking.status==='CONFIRMED'?'Confirmed · ':'Booked · ')+pretty(booking.day):'View gym'
-  return `<div class="card gym"><button type="button" class="local" data-do="gym:${i}">${photo(g.pic||('gym'+(i%3)))}<span><strong>${escapeHTML(g.name)}</strong><small>${I('MapPin',15)}${escapeHTML(g.area)}</small></span></button><div class="between"><b>₦${number(g.price)} / month</b>${btn('save:'+i,I('Bookmark',19,state.saved.includes(i)),'round','Toggle bookmark')}</div>${btn('gym:'+i,ctaLabel,'primary wide')}</div>`
- }).join('')||empty('No gyms in this selection.')}</section>${note(hub?.signed?'Abeokuta pilot listings. Visit requests are sent directly to the partner gym desk.':'Abeokuta pilot listings. Sign in to send live visit bookings to the gym desk, or save private reminders as a guest.')}`
 }
 function seconds(){let s=state.session;return s?Math.floor((s.time+(s.start?Date.now()-s.start:0))/1000):0}
 const timeText=()=>Math.floor(seconds()/60).toString().padStart(2,'0')+':'+(seconds()%60).toString().padStart(2,'0')
 setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
-function routine(i,running=false){
- const [a,b,img,min,level,moves]=plans[i],s=state.session
- dialog(a+' '+b,(running?`<div class="between live"><span id="timer">${timeText()}</span>${btn('pause',I(s.start?'Pause':'Play')+(s.start?'Pause':'Resume'),'primary')}</div>${bar(100*s.done.length/moves.length)}${note(s.done.length+' of '+moves.length+' complete · Tap each exercise to mark it done.')}`:photo(img,'cover')+note(min+' minutes · '+level+' · '+moves.length+' exercises'))+
- moves.map((m,j)=>btn(running?'check:'+j:'start:'+i,`<b>${m}</b><small>${i===2?'5 min':i===3?'2 sets × 8 reps':i===4?'3 min':'3 sets × 10 reps'}</small>${running?I(s.done.includes(j)?'CircleCheck':'Plus'):''}`,'exercise '+(running&&s.done.includes(j)?'done':''))).join('')+
- (running?btn('finish','Finish workout','primary wide orange')+btn('discard','Discard session','text wide'):btn('start:'+i,I('Play',15,true)+(s?.plan===i?'Resume workout':'Start workout'),'primary wide orange')))
-}
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('social'))return socialAction(a,arg)
+ if(a.startsWith('fit'))return studioAction(a,arg)
  const i=Number(arg),s=state.session
  switch(a){
  case 'nav':navigate(arg);break
@@ -149,11 +135,10 @@ function action(a,arg){
  case 'start':
  if(s&&s.plan!==i){dialog('Workout in progress',note('Finish or discard your current session before starting another.')+btn('start:'+s.plan,'Return to workout','primary wide'));break}
  slide=i;state.session??={plan:i,start:Date.now(),time:0,done:[]};save();render();routine(i,true);break
- case 'check':toggle(s.done,i);save();routine(s.plan,true);break
  case 'pause':if(s.start){s.time+=Date.now()-s.start;s.start=0}else s.start=Date.now();save();routine(s.plan,true);break
  case 'discard':confirmAction('Discard workout?','This clears your timer and completed exercises.','discardYes','Discard');break
  case 'discardYes':state.session=null;commit();break
- case 'finish':if(s.start)action('pause');workoutForm(true);break
+ case 'finish':if(!finishedSets(s).length){toast('Check a set to finish this workout.');break}if(s.start)action('pause');workoutForm(true);break
  case 'log':workoutForm(false);break
  case 'day':dialog(pretty(key(i)),historyRows(key(i))+btn('logDay:'+i,'Log workout','primary wide'));break
  case 'logDay':workoutForm(false,i);break
@@ -180,17 +165,33 @@ function action(a,arg){
    fetch('/api/challenges/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId:hub.challengeStats.id,weeklyGoalSnapshot:state.goal})}).then(()=>sync()).catch(()=>{})
   }
   commit('Challenge joined');break
+ case 'region':chooseArea();break
+ case 'regionPick':selectArea(placeRows[i]);break
+ case 'regionClear':selectArea('');break
+ case 'delivery':shopMode=arg;if(category==='Plans'&&arg!=='All')category='All';render();break
+ case 'movement':movementView(exercises[i]);break
+ case 'libView':trainFilter.view=arg;trainFilter.saved=false;render();break
+ case 'libSaved':trainFilter.saved=!trainFilter.saved;render();break
+ case 'keepPlan':toggle(state.routines??=[],workoutKey(i));save();render();toast(state.routines.includes(workoutKey(i))?'Saved on this device':'Workout removed from saved');break
+ case 'libReset':Object.assign(trainFilter,{query:'',kit:'Equipment',level:'Level',limit:'Any length',saved:false});render();break
+ case 'resetGyms':
+ if(gymQuery||displaySaved||gymFilter!=='All'){gymQuery='';displaySaved=false;gymFilter='All';render()}
+ else if(browseArea)selectArea('')
+ else navigate('Workouts')
+ break
  case 'filter':gymFilter=arg;render();break
+ case 'ackGyms':delete state.legacyGymChoices;save();render();break
  case 'saved':displaySaved=!displaySaved;render();break
- case 'save':toggle(state.saved,i);save();render();break
+ case 'save':toggle(state.saved,arg);save();render();break
  case 'gym':{
-  const g=gymList()[i],booking=gymBookingFor(g,i)
+  const g=gymList().find(g=>g.id===arg);if(!g)return;const booking=gymBookingFor(g)
+  if(g.isClosed){dialog(E(g.name),listItem('MapPin',gymArea(g),'This gym is currently closed.'));break}
   const statusBadge=booking?`<div style="margin:8px 0"><span class="statusBadge ${booking.status==='CONFIRMED'?'':'pending'}">${booking.status==='CONFIRMED'?'Confirmed by gym':booking.status==='LOCAL'?'Saved on this device':'Booking sent · Pending confirmation'}</span></div>`:''
-  dialog(g.name,photo(g.pic||('gym'+(i%3)),'cover')+statusBadge+listItem('MapPin',g.area+', Abeokuta',g.hours+(g.contact?' · '+g.contact:''))+listItem('Dumbbell',g.type,g.features)+note('Membership · ₦'+number(g.price)+' per month. '+(hub?.signed?'Book a first visit directly with '+g.name+'.':'Sign in to send a live booking to '+g.name+', or save a private visit date on this device.'))+`<form id="visit" data-id="${i}">${input('Visit date','day',booking?.day||key(1),'type="date" required min="'+key()+'"')}${input('Optional note for front desk','note','','maxlength="160" placeholder="e.g. First visit, beginner orientation"')}${submit(hub?.signed?'Book gym visit':'Save visit reminder')}</form>`+(booking?btn('unplan:'+i,'Cancel visit','wide text'):''));break
+  dialog(E(g.name),photo(g.pic||'gym0','cover')+statusBadge+listItem('MapPin',gymArea(g),g.hours+(g.contact?' · '+g.contact:''))+listItem('Dumbbell',g.type,g.features)+note(priceFor(g)+'. '+(hub?.signed?'Book a first visit directly with '+E(g.name)+'.':'Sign in to send a live booking to '+E(g.name)+', or save a private visit date on this device.'))+`<form id="visit" data-id="${E(g.id)}">${input('Visit date','day',booking?.day||key(1),'type="date" required min="'+key()+'"')}${input('Optional note for front desk','note','','maxlength="160" placeholder="e.g. First visit, beginner orientation"')}${submit(hub?.signed?'Book gym visit':'Save visit reminder')}</form>`+(booking?btn('unplan:'+E(g.id),'Cancel visit','wide text'):''));break
  }
  case 'unplan':{
-  const g=gymList()[i]
-  delete state.visits[i]
+  const g=gymList().find(g=>g.id===arg);if(!g)return
+  delete state.visits[g.id]
   if(hub?.signed&&g?.id){
    task(async()=>{await update({op:'cancel_visit',gymId:g.id});commit('Visit cancelled')})
   }else commit('Visit removed')
@@ -199,7 +200,7 @@ function action(a,arg){
  default:if(a.startsWith('u')&&a!=='upload')uiAction(a,arg);else if(a.startsWith('x'))hubAction(a,arg);else if(a.startsWith('p'))personalAction(a,arg);else scanAction(a,arg)
  }
 }
-function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?note(s.done.length+' exercises checked off. Review your training time before saving.'):''}${input('Workout','title',finish?plans[s.plan].slice(0,2).join(' '):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
+function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-do]');if(el)action(...el.dataset.do.split(':'))})
 document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.value;$('.weekly').innerHTML=activity()}})
 document.addEventListener('submit',e=>{
@@ -208,16 +209,17 @@ document.addEventListener('submit',e=>{
  switch(form.id){
  case 'log':{
   const entry={...f,mins:+f.mins,category:f.category||'Strength'}
+  if(form.dataset.finish==='true')entry.setLog=finishedSets(state.session)
   state.workouts.unshift(entry)
   if(form.dataset.finish==='true')state.session=null
   saveEntry('workouts',entry)
   commit('Workout saved');break
  }
  case 'visit':{
-  const g=gymList()[+id]
-  state.visits[id]=f.day
+  const g=gymList().find(g=>g.id===id);if(!g)return
+  if(!hub.signed)state.visits[id]=f.day
   if(hub?.signed&&g?.id){
-   task(async()=>{await update({op:'book_visit',gymId:g.id,gymName:g.name,day:f.day,note:f.note||''});commit('Visit request sent to '+g.name+' for '+pretty(f.day))})
+   task(async()=>{await update({op:'book_visit',gymId:g.id,gymName:g.name,day:f.day,note:f.note||''});commit('Visit request sent to '+E(g.name)+' for '+pretty(f.day))})
   }else commit('Visit saved for '+pretty(f.day))
   break
  }
