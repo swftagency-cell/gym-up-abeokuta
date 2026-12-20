@@ -91,7 +91,7 @@ function challenge(){
 function nearby(){
  const g=gymList().find(g=>inPlace(gymArea(g)))
  return '<div class="card nearby"><div class="between"><h2>Find a gym</h2>'+btn('nav:Discover','View all','text')+'</div>'+
- btn(g?'gym:'+E(g.id):'nav:Discover',photo(g?.pic||'gym0')+'<span><strong>'+E(g?.name||browseArea||'Explore Nigeria')+'</strong><small>'+I('MapPin',15)+E(g?gymArea(g):'Search by area or city')+'</small></span>','local')+'</div>'
+ btn(g?'gym:'+E(g.id):'nav:Discover',(g?clubPic(g):photo('gym0'))+'<span><strong>'+E(g?.name||browseArea||'Explore Nigeria')+'</strong><small>'+I('MapPin',15)+E(g?gymArea(g):'Search by area or city')+'</small></span>','local')+'</div>'
 }
 
 const input=(label,name,value='',attrs='')=>`<label>${label}<input name="${name}" value="${escapeHTML(value)}" ${attrs}></label>`
@@ -124,6 +124,8 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('br'))return branchAction(a,arg)
+ if(a.startsWith('bell'))return inboxAction(a,arg)
  if(a.startsWith('pg'))return programmeAction(a,arg)
  if(a.startsWith('look'))return appearanceActions(a,arg)
  if(a.startsWith('social'))return socialAction(a,arg)
@@ -178,7 +180,7 @@ function action(a,arg){
  case 'keepPlan':toggle(state.routines??=[],workoutKey(i));save();render();toast(state.routines.includes(workoutKey(i))?'Saved on this device':'Workout removed from saved');break
  case 'libReset':Object.assign(trainFilter,{query:'',kit:'Equipment',level:'Level',limit:'Any length',saved:false});render();break
  case 'resetGyms':
- if(gymQuery||displaySaved||gymFilter!=='All'){gymQuery='';displaySaved=false;gymFilter='All';render()}
+ if(clubPrice||clubFeature||gymQuery||displaySaved||gymFilter!=='All'){clubFeature=clubPrice='';gymQuery='';displaySaved=false;gymFilter='All';render()}
  else if(browseArea)selectArea('')
  else navigate('Workouts')
  break
@@ -186,12 +188,7 @@ function action(a,arg){
  case 'ackGyms':delete state.legacyGymChoices;save();render();break
  case 'saved':displaySaved=!displaySaved;render();break
  case 'save':toggle(state.saved,arg);save();render();break
- case 'gym':{
-  const g=gymList().find(g=>g.id===arg);if(!g)return;const booking=gymBookingFor(g)
-  if(g.isClosed){dialog(E(g.name),listItem('MapPin',gymArea(g),'This gym is currently closed.'));break}
-  const statusBadge=booking?`<div style="margin:8px 0"><span class="statusBadge ${booking.status==='CONFIRMED'?'':'pending'}">${booking.status==='CONFIRMED'?'Confirmed by gym':booking.status==='LOCAL'?'Saved on this device':'Booking sent · Pending confirmation'}</span></div>`:''
-  dialog(E(g.name),photo(g.pic||'gym0','cover')+statusBadge+listItem('MapPin',gymArea(g),g.hours+(g.contact?' · '+g.contact:''))+listItem('Dumbbell',g.type,g.features)+note(priceFor(g)+'. '+(hub?.signed?'Book a first visit directly with '+E(g.name)+'.':'Sign in to send a live booking to '+E(g.name)+', or save a private visit date on this device.'))+`<form id="visit" data-id="${E(g.id)}">${input('Visit date','day',booking?.day||key(1),'type="date" required min="'+key()+'"')}${input('Optional note for front desk','note','','maxlength="160" placeholder="e.g. First visit, beginner orientation"')}${submit(hub?.signed?'Book gym visit':'Save visit reminder')}</form>`+(booking?btn('unplan:'+E(g.id),'Cancel visit','wide text'):''));break
- }
+ case 'gym':if(branch(arg))branchProfile(branch(arg));break
  case 'unplan':{
   const g=gymList().find(g=>g.id===arg);if(!g)return
   delete state.visits[g.id]
@@ -209,6 +206,7 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.classList.contains('clubForm'))return clubSubmit(form,f)
  switch(form.id){
  case 'log':{
   const entry={...f,mins:+f.mins,category:f.category||'Strength'}

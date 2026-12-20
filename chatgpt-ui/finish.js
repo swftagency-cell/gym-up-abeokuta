@@ -6,7 +6,7 @@ const primaryNav={Today:'Today',Workouts:'Train',Community:'Discover',Nutrition:
 const deviceKey=k=>scope==='guest'&&k==='logs'?'gymup:v1':scope==='guest'&&k==='shop'?'gymup:shop':'gymup:'+scope+':'+k
 const localRead=(k,def)=>{try{return JSON.parse(localStorage.getItem(deviceKey(k))||'null')??def}catch{return def}}
 const isEntry=()=>page==='SignIn'||page==='Setup'
-const profileOptions=()=>({start:'Today',motion:true,training:true,orders:true,...state.options})
+const profileOptions=()=>({start:'Today',motion:true,training:true,community:true,gyms:true,creator:true,orders:true,...state.options})
 function applyOptions(){document.documentElement.classList.toggle('stillUI',!profileOptions().motion)}
 const logo=()=>'<div class="brand"><img src="mark.svg" alt="">GYM UP</div>'
 const goBack=()=>btn('uback',I('ChevronLeft',17)+'Back','text')
@@ -19,20 +19,20 @@ function readRoute(){
 }
 function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
 async function refreshSharedPages(){
- if(!['Marketplace','Creators','Community','Workouts','Today'].includes(page)||working||modal.open||!appReady)return
+ if(!['Marketplace','Creators','Community','Workouts','Today','Discover'].includes(page)||working||modal.open||!appReady)return
  await sync()
- if(['Marketplace','Creators','Community','Workouts','Today'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
+ if(['Marketplace','Creators','Community','Workouts','Today','Discover'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedPages()})
 function openScreen(name){
  if(name==='Workouts'&&location.hash==='#Workouts/programmes')trainFilter.view='Programmes'
  closeModal();page=name;week=0;studio=false
  applyOptions();render()
- if(['Marketplace','Community','Creators','Workouts','Today'].includes(name))refreshSharedPages()
+ if(['Marketplace','Community','Creators','Workouts','Today','Discover'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
   if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
-  openDeepLink()
+  openDeepLink();clubLink()
  }
 }
 function navigate(name,replace=false){
@@ -125,22 +125,18 @@ function menuSheet(){
  ${btn('nav:Dashboard',privateAvatar()+`<span><strong>${E(privateName())}</strong><small>${hub.signed?E(hub.userEmail||'Signed in'):'Guest on this device'}</small></span>`+I('ChevronRight',18),'personSummary')}
  <div class="quickAppearance">${themeControl()}</div>
  <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
- ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Manage visits, supplements & reports'):''}
- ${tile('pgStudio','Layers','Creator Studio')}${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
+ ${hub.userRole==='OPERATOR'?tile('udesk','ShieldCheck','Admin & Moderation Desk','Review listings and reports'):''}
+ ${tile('brDesk','Building2',hub.userRole==='OPERATOR'?'Branch approvals':'Gym desk')}${tile('brAttendance','CalendarDays','My attendance')}${tile('pgStudio','Layers','Creator Studio')}${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
  ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or switch role','primary wide')}</div>`)
  modal.classList.add('sheet')
 }
 
-function hasUpdates(){const o=profileOptions();return !!((o.training&&!state.read)||(o.orders&&allOrders().length&&state.orderToken!==ordersToken()))}
+function hasUpdates(){return inboxRows().some(x=>!x.read)}
 function ordersToken(){return allOrders().map(o=>o.id+o.status).join(',')+'-'+(hub.messages||[]).length}
 function showUpdates(){
- const o=profileOptions()
- state.read=true;state.orderToken=ordersToken();save();render()
- let rows=o.orders?orderNotice():''
- if(o.training)rows+=listItem('Dumbbell',state.session?'Resume your session':'Your next workout',state.session?sessionTitle(state.session):plans[slide].slice(0,2).join(' '),circle(state.session?'resumeSession':'details:'+slide,'ChevronRight',state.session?'Resume workout':'Workout plan'))+listItem('Trophy','4-week consistency',state.joined?'View your progress.':'Join the challenge.',circle('challenge','ChevronRight','View challenge'))
- dialog('Notifications',(rows||empty('You’re all caught up.'))+btn('nav:Settings','Notification settings','wide text'))
+ inboxTab='All';drawInbox()
+ if(hub.signed)task(async()=>{await sync();if(modal.querySelector('.clubAlert')||$('#modalTitle')?.textContent==='Notifications'){headerView();drawInbox()}})
 }
-
 const toggleOption=(k,title,detail)=>`<label class="toggleRow"><span>${title}<small>${detail}</small></span><input type="checkbox" role="switch" data-pref="${k}" ${profileOptions()[k]?'checked':''}></label>`
 
 function settingsPage(){
@@ -166,6 +162,9 @@ function settingsPage(){
  </section>
  <section class="card settingGroup"><h2>In-app notifications</h2>
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
+ ${toggleOption('gyms','Gyms','Visits, branch decisions and announcements.')}
+ ${toggleOption('community','Community','New followers and replies to your posts.')}
+ ${toggleOption('creator','Creator','Programme enrolments, ratings and completions.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
  <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Workouts, meals, preferences and orders':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
  </div>`
@@ -241,10 +240,7 @@ function openDeskModal(){
   ${note(hub.userRole==='OPERATOR'
    ?'Operator controls: verify NAFDAC-held supplements, triage community reports, and confirm gym visit bookings.'
    :'Manage incoming member visit bookings for your gym. Private member workouts and calorie logs remain strictly private.')}
-  <div class="deskSection">
-   <h3>Gym Visit Bookings (${visits.length})</h3>
-   ${visits.length?visits.map(v=>`<div class="item"><div class="symbol">${I('CalendarCheck')}</div><div class="grow"><b>${E(v.memberName)} → ${E(v.gymName)}</b><small>${pretty(v.day)} · Status: ${E(v.status)}${v.note?' · "'+E(v.note)+'"':''}</small></div><div class="deskActions">${v.status!=='CONFIRMED'?btn('uvconfirm:'+v.id,'Confirm','miniBtn orange'):'<span class="statusBadge">Confirmed</span>'}</div></div>`).join(''):empty('No pending visit requests yet.')}
-  </div>
+  ${tile('brDesk','Building2','Branch approvals & visits','Check claims, manage branches and respond to visits')}
   ${mod?`
    <div class="deskSection">
     <h3>Regulated Listings Held in Review (${mod.reviewItems.length})</h3>
@@ -292,7 +288,7 @@ function uiAction(a,id){
    if(!result.ok)throw Error('Could not sign out. Please try again.')
    closeModal();location.hash='#SignIn';location.reload()
   });break
- case 'udesk':openDeskModal();break
+ case 'udesk':hub.userRole==='OPERATOR'?openDeskModal():clubDesk();break
  case 'uvconfirm':
   task(async()=>{await update({op:'confirm_visit',id,status:'CONFIRMED'});openDeskModal();toast('Visit confirmed')});break
  case 'umod':{
