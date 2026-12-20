@@ -77,7 +77,7 @@ function personPage(id){
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}
  ${shop.length&&!muted?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${E(x.category)}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}
- <h3>Recent posts</h3>${recent.map(x=>btn('xreply:'+x.id,`<span>${E(x.body)}</span>${progressCard(x.progress)}${x.photo||x.pic?visual(x,'storyPhoto'):''}<small>${dateLabel(x.created)} · ${labelCount(replies(x.id).length,'comment')}</small>`,'profilePost socialUpdate')).join('')||empty(muted?'You muted this profile.':'No posts yet.')}`)
+ ${muted?'':pgProfile(id)}<h3>Recent posts</h3>${recent.map(x=>btn('xreply:'+x.id,`<span>${E(x.body)}</span>${progressCard(x.progress)}${x.photo||x.pic?visual(x,'storyPhoto'):''}<small>${dateLabel(x.created)} · ${labelCount(replies(x.id).length,'comment')}</small>`,'profilePost socialUpdate')).join('')||empty(muted?'You muted this profile.':'No posts yet.')}`)
 }
 function progressCard(data){
  if(!data)return ''

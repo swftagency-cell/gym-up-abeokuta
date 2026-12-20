@@ -1,0 +1,40 @@
+.pgTag{font-size:.68rem;line-height:1.55;text-transform:uppercase;font-weight:850;letter-spacing:.085em;color:var(--burnt)}
+.pgShelf,.pgToday{margin:0 0 24px}.pgShelf>h2{margin:26px 0 14px}
+.pgGrid,.pgPair,.pgStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pgCard,.pgToday,.pgGuide{display:flex;align-items:center;gap:18px;text-align:left;overflow-wrap:anywhere}
+.pgToday .row,.pgView .row,.pgStudio .row,.pgEditor .row{flex-wrap:wrap;gap:8px;margin:10px 0}
+.pgToday>div:first-of-type,.pgCard>span,.pgGuide span{flex:1;min-width:0}
+.pgToday img{height:115px;width:155px;border-radius:17px;object-fit:cover}
+.pgCard{padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:20px;width:100%;margin:5px 0;gap:13px}
+.pgCard:hover{border-color:var(--orange)}
+.pgCard img{height:88px;width:78px;object-fit:cover;border-radius:13px}
+.pgCard b{display:block;font-size:1.08rem;letter-spacing:-.035em;margin:4px 0}
+.pgMeter{height:5px;background:var(--raised);overflow:hidden;border-radius:10px;margin:13px 0 5px}
+.pgMeter i{height:100%;display:block;background:var(--orange)}
+.pgBanner{position:relative;isolation:isolate;padding:clamp(24px,4vw,48px);background:#131512;color:white;border-radius:24px;overflow:hidden}
+.pgBanner img{position:absolute;inset:0 0 0 auto;height:100%;width:60%;object-fit:cover;object-position:50% 27%;mask-image:linear-gradient(to right,transparent,#000);z-index:-1}
+.pgBanner .pgTag{color:#ff986e}.pgBanner h2{font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:-.05em;margin:7px 0}
+.pgBanner p{margin:0 0 21px;color:#e4e5e1;max-width:67%;line-height:1.5}
+.pgView,.pgEditor,.pgStudio{overflow-wrap:anywhere}
+.pgView p,.pgGuide{font-size:.91rem;line-height:1.52;color:var(--tone);margin:12px 0}
+.pgCover img{width:100%;height:158px;object-fit:cover;object-position:50% 32%;border-radius:17px;margin-bottom:10px}
+.pgStudio section,.pgView details,.pgEditor details,#pgSession{border-top:1px solid var(--line);padding:16px 0}
+.pgStudio section h3,.pgView h2,.pgToday h2{margin:5px 0}
+.pgStudio .wide,.pgEditor .wide{margin:8px 0 14px}
+.pgStats{gap:8px;margin:15px 0}
+.pgStats div{background:var(--raised);padding:13px;border-radius:15px}
+.pgStats b{font-size:1.5rem;letter-spacing:-.05em}
+.pgEditor summary,.pgView summary{cursor:pointer;line-height:1.6}
+.pgEditor summary small{float:right}.pgEditor label{min-width:0;margin:9px 0}
+.pgPair{gap:4px 12px}.pgEditor input,.pgEditor select{width:100%;min-width:0}
+.pgEditor input[type=file]{font-size:.76rem;padding:10px 5px;overflow:hidden}
+.pgDays{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 12px}
+.pgDays button{font-size:.78rem}.pgDays button.pgOn{background:var(--wash);color:var(--burnt);border:1px solid var(--orange)}
+.pgFooter{position:sticky;bottom:-1px;background:var(--surface);padding:12px 0;display:flex;justify-content:space-between;gap:6px;margin-top:16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.pgFooter button{font-size:.83rem;padding:0 12px;min-height:43px}
+@media(max-width:850px){.pgGrid{grid-template-columns:1fr}.pgToday{display:grid;grid-template-columns:74px 1fr;gap:10px 14px}.pgToday img{height:94px;width:74px}.pgToday .row{grid-column:1/-1;margin:4px 0 0}.pgToday .row button{flex:1;padding:0 8px}}
+@media(max-width:680px){.trainBar .segments{display:grid;grid-template-columns:1fr 1fr;border-radius:22px}.trainBar .segments button{height:40px}.pgBanner img{opacity:.65}.pgCard img{width:62px}.pgFooter button{padding:0 7px;font-size:.76rem}.pgEditor summary small{float:none}.pgGuide{gap:5px}}
+.pgEditor .pgUpload{align-self:end;position:relative;text-align:center;cursor:pointer;background:var(--raised);padding:13px 6px;border-radius:14px;overflow:hidden}
+.pgUpload:focus-within{outline:2px solid var(--orange)}
+.pgEditor .pgUpload input{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%}
+.pgView details summary .pgTag{display:inline-block;margin-right:6px}
