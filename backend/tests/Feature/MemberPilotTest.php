@@ -43,6 +43,40 @@ class MemberPilotTest extends TestCase
         return $member;
     }
 
+    public function test_sign_in_persistence_is_opt_in(): void
+    {
+        $credentials = ['email'=>'session@example.test', 'password'=>'sample-password-local'];
+        $response = $this->postJson('/api/auth/register', $credentials + [
+            'displayName'=>'Test user', 'isAdultConfirmed'=>true,
+        ])->assertCreated();
+        $session = $response->getCookie('gymup_session', false);
+        $this->assertSame(0, $session->getExpiresTime());
+        $this->assertTrue($session->isHttpOnly());
+        $payload = \App\Support\SessionToken::verify($session->getValue());
+        $this->assertEqualsWithDelta(43200, $payload['expires'] - time(), 5);
+        $remembered = $this->postJson('/api/auth/login', $credentials + ['remember'=>true])
+            ->assertOk()->getCookie('gymup_session', false);
+        $this->assertEqualsWithDelta(14 * 86400, $remembered->getExpiresTime() - time(), 5);
+        $this->postJson('/api/auth/logout')->assertOk()->assertCookieExpired('gymup_session');
+        $this->assertSame(0, $this->postJson('/api/auth/login', $credentials)
+            ->assertOk()->getCookie('gymup_session', false)->getExpiresTime());
+    }
+
+    public function test_new_seller_publishes_to_another_account_without_exposing_paid_steps(): void
+    {
+        $this->asMember('staff@olumostrength.ng');
+        $this->postJson('/api/update', ['op'=>'member','name'=>'Test seller','role'=>'Creator'])->assertOk();
+        $listing = ['op'=>'item','title'=>'Sample plan','category'=>'Plans','price'=>500,
+            'description'=>'A four week plan','terms'=>'One year access','content'=>'Private instructions for buyers'];
+        $id = $this->postJson('/api/update', $listing)->assertOk()->json('id');
+        $held = $this->postJson('/api/update', array_merge($listing,['category'=>'Supplements','stock'=>2]))->assertOk()->json('id');
+        $this->asMember();
+        $items = collect($this->getJson('/api/feed')->assertOk()->assertJsonPath('me','femi')->json('items'));
+        $this->assertSame('Listed', $items->firstWhere('id',$id)['status']);
+        $this->assertNull($items->firstWhere('id',$id)['content']);
+        $this->assertFalse($items->contains('id',$held));
+    }
+
     public function test_guest_and_disabled_demo_stay_signed_out(): void
     {
         $this->getJson('/api/feed')->assertOk()->assertJsonPath('signed', false)->assertJsonPath('demoAccounts', []);
