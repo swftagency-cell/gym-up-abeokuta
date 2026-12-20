@@ -20,6 +20,8 @@ class GymUpApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // The two seeded sessions (yesterday and two days ago) must be in this test week.
+        $this->travelTo(now('Africa/Lagos')->startOfWeek(1)->addDays(2)->setTime(12,0)->utc());
         $this->seed(DatabaseSeeder::class);
     }
 
