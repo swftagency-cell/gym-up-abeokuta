@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
-    use TrainingProgrammes;
+    use TrainingProgrammes, GymBranches;
 
     public function feed(Request $request): JsonResponse
     {
@@ -187,10 +187,11 @@ class ChatGptHubController extends Controller
             }
         }
 
+        $managed = $this->managedBranches($user);
         $sortedGyms = Gym::with('plans')->where('is_verified', true)->orderBy('name')->orderBy('id')->get();
         $gyms = $sortedGyms->map(function (Gym $g, int $idx) {
             $active = $g->plans->where('is_active', true)->sortBy('price_kobo');
-            $pass = $active->first(fn ($p) => $p->duration_days >= 28 && $p->duration_days <= 31) ?? $active->first();
+            $pass = $active->firstWhere('name','Directory pass') ?? $active->first(fn ($p) => $p->duration_days >= 28 && $p->duration_days <= 31) ?? $active->first();
             $eq = is_array($g->equipment) ? implode(', ', array_slice($g->equipment, 0, 3)) : $g->description;
             // Detect category tag matching UI filters: Strength | Classes | Cardio
             $hay = strtolower($g->name.' '.$g->description.' '.$eq);
@@ -208,6 +209,7 @@ class ChatGptHubController extends Controller
                 'price' => $pass ? $pass->price_kobo / 100 : null,
                 'passDays' => $pass?->duration_days,
                 'equipment' => $g->equipment,
+                'amenities' => $g->amenities,
                 'type' => $type,
                 'features' => $g->description,
                 'hours' => $g->opening_hours,
@@ -265,15 +267,14 @@ class ChatGptHubController extends Controller
                     'note' => $v->note,
                 ])->values()->all();
 
-            if (in_array($user->role, ['GYM_STAFF', 'OPERATOR'], true)) {
+            if ($managed->isNotEmpty()) {
                 $vQuery = VisitRequest::with(['user:id,display_name,email', 'gym:id,name,area'])
                     ->orderByDesc('created_at')
                     ->limit(30);
-                if ($user->role === 'GYM_STAFF') {
-                    $vQuery->where('gym_id', $user->staff_gym_id ?? '');
-                }
+                $vQuery->whereIn('gym_id',$managed)->whereNotIn('status',['CANCELLED','VISITED','DECLINED']);
                 $incomingVisits = $vQuery->get()->map(fn (VisitRequest $v) => [
                     'id' => $v->id,
+                    'gymId' => $v->gym_id,
                     'memberName' => $v->user?->display_name ?? 'Member',
                     'gymName' => $v->gym?->name ?? 'Gym',
                     'day' => $v->preferred_date,
@@ -313,6 +314,7 @@ class ChatGptHubController extends Controller
 
         return response()->json([
             'backend' => 'laravel-php',
+            'branches' => $this->branchFeed($user,$managed),
             'programmes' => $this->programmes($user, $meId),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
@@ -355,6 +357,10 @@ class ChatGptHubController extends Controller
 
         $op = (string) $request->input('op', '');
         $myMember = HubMember::where('user_id', $user->id)->first();
+
+        if ($op === 'branch') {
+            return $this->branchAction($request, $user, $myMember);
+        }
 
         if ($op === 'programme') {
             return $this->changeProgramme($request, $user, $myMember);
@@ -418,14 +424,14 @@ class ChatGptHubController extends Controller
                 'gymId' => ['nullable', 'string'],
                 'gymName' => ['nullable', 'string'],
                 'day' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now('Africa/Lagos')->toDateString()],
-                'note' => ['nullable', 'string', 'max:300'],
+                'note' => ['nullable', 'string', 'max:255'],
             ]);
 
             $gym = ! empty($validated['gymId'])
                 ? Gym::find($validated['gymId'])
                 : Gym::where('name', 'like', '%'.($validated['gymName'] ?? '').'%')->first();
 
-            if (! $gym || $gym->is_closed) {
+            if (! $gym || ! $gym->is_verified || $gym->is_closed) {
                 return response()->json(['error' => 'This gym is currently unavailable for visit bookings.'], 400);
             }
 
