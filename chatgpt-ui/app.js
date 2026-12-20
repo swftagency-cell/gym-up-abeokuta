@@ -6,7 +6,7 @@ const btn=(a,c,cl='',label='')=>`<button type="button" data-do="${a}" class="${c
 const circle=(a,icon,label,cl='')=>btn(a,I(icon),'round '+cl,label)
 const photo=(name,cl='')=>`<img alt="" class="${cl}" src="images/${name}.webp">`
 const number=n=>Number(n||0).toLocaleString('en-US')
-const pages={Today:'LayoutGrid',Workouts:'Dumbbell',Nutrition:'Apple',Dashboard:'ChartSpline',Discover:'Compass',Community:'Users',Marketplace:'ShoppingBag'}
+const pages={Today:'LayoutGrid',Workouts:'Dumbbell',Nutrition:'Apple',Dashboard:'ChartSpline',Discover:'Compass',Community:'Users',Creators:'Users',Marketplace:'ShoppingBag'}
 const plans=[
  ['Upper Body','Strength','upper',45,'Intermediate',['Dumbbell row','Bench press','Shoulder press','Lat pulldown','Biceps curl','Triceps extension','Push-up','Reverse fly']],
  ['Lower Body','Power','lower',40,'Intermediate',['Goblet squat','Reverse lunge','Hip thrust','Romanian deadlift','Calf raise','Step-up']],
@@ -30,8 +30,8 @@ function initial(sample=true){return {name:'Tobi',cal:2400,goal:5,seed:sample,jo
 let state=initial(false), page='Today',slide=state.session?.plan||0, week=0,gymFilter='All',displaySaved=false
 let toastTimer
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800)}
-function dialog(title,body){modal.classList.remove('sheet');modal.innerHTML=`<div class="dialogHead"><h2 id="modalTitle">${title}</h2>${circle('close','X','Close')}</div>${body}`;if(!modal.open)modal.showModal();modal.scrollTop=0}
-function closeModal(){modal.classList.remove("sheet");stopImport();modal.close();modal.innerHTML='';stopCamera()}
+function dialog(title,body){releaseMark();modal.classList.remove('sheet');modal.innerHTML=`<div class="dialogHead"><h2 id="modalTitle">${title}</h2>${circle('close','X','Close')}</div>${body}`;if(!modal.open)modal.showModal();modal.scrollTop=0;refreshMark()}
+function closeModal(){releaseMark();modal.classList.remove("sheet");stopImport();modal.close();modal.innerHTML='';stopCamera()}
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()})
 modal.addEventListener('click',e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeModal()}})
 function commit(msg){save();closeModal();render();if(msg)toast(msg)}
@@ -49,7 +49,7 @@ const logButton=()=>btn('log',I('Plus',19)+'Log workout','primary','Log workout'
 function home(){
  const hour=date().getHours()
  return head(I('CalendarDays',16)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),`Good ${hour<12?'morning':hour<17?'afternoon':'evening'}, ${E(privateName().split(' ')[0])}`,(streak()?btn('streak',I('Flame',23,true)+streak()+'-day streak','streak'):'')+logButton())+
- `<section class="dashboard"><div id="hero">${hero()}</div>${nutrition()}</section><section class="secondary"><div class="card weekly">${activity()}</div>${challenge()}${nearby()}</section>${todayHealth()}${homeShop()}`
+ widgetPanel()
 }
 function hero(){
  let [a,b,pic,min,level,moves]=plans[slide]
@@ -57,7 +57,7 @@ function hero(){
  if(solo){a=escapeHTML(solo);b='';moves=[solo];pic=plans[slide][2]}
  return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} Today's workout</div><h2>${a}<br>${b}</h2>
  <div class="meta"><span>${I('Clock3',17)}${solo?'In progress':min+' min'}</span><span>${I('Dumbbell',18)}${moves.length} exercise${solo?'':'s'}</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
- <div class="row">${btn('start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
+ <div class="row">${btn(state.session?.plan===slide?'resumeSession':'start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
  <div class="carousel">${plans.map((p,i)=>btn('slide:'+i,'',i===slide?'current':'','Show '+p[0]+' '+p[1])).join('')}</div>
  <div class="heroNav">${circle('slide:'+((slide+plans.length-1)%plans.length),'ChevronLeft','Previous workout')}${circle('slide:'+((slide+1)%plans.length),'ChevronRight','Next workout')}</div>`
 }
@@ -106,7 +106,7 @@ function mealRowHtml(m,i,includeDate=false){
  return `<div class="item"><div class="symbol">${I('Utensils')}</div><div class="grow"><b>${slot}${escapeHTML(m.name)}</b><small>${escapeHTML(sub)}</small></div>${circle('deletemeal:'+i,'Trash2','Remove meal')}</div>`
 }
 function nutritionPage(){
- return head('Daily log','Nutrition',btn('barcode',I('ScanBarcode',18)+'Barcode','pill')+btn('food',I('Plus')+'Add food','primary','Add food'))+
+ return head('Nutrition','Food',btn('barcode',I('ScanBarcode',18)+'Barcode','pill')+btn('food',I('Plus')+'Add food','primary','Add food'))+
  `<section class="two"><div>${nutrition()}<div class="card"><h2>Daily goals</h2>${listItem('Target',number(state.cal)+' kcal','Edit calorie and workout goals',circle('profile','Pencil','Edit daily goals'))}${note('Targets can be edited in your dashboard. Food energy and nutrients are estimates and vary by recipe and serving size.')}</div></div>
  <div class="card"><div class="between"><h2>Today’s meals</h2><small>${todayMeals().length} logged</small></div>${state.meals.map((m,i)=>m.day===key()?mealRowHtml(m,i,false):'').join('')||empty('Scan a meal, scan a barcode, or add food to get started.')}
  <div class="fields" style="margin-top:12px">${btn('scan',I('ScanLine')+'Scan meal photo','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
@@ -124,16 +124,18 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('look'))return appearanceActions(a,arg)
  if(a.startsWith('social'))return socialAction(a,arg)
  if(a.startsWith('fit'))return studioAction(a,arg)
  const i=Number(arg),s=state.session
  switch(a){
  case 'nav':navigate(arg);break
  case 'close':closeModal();break
- case 'slide':slide=i;$('#hero').innerHTML=hero();break
+ case 'slide':slide=i;if($('#hero'))$('#hero').innerHTML=hero();break
  case 'details':routine(i);break
+ case 'resumeSession':if(!s)return;if(!s.start)s.start=Date.now();return action('start',s.plan)
  case 'start':
- if(s&&s.plan!==i){dialog('Workout in progress',note('Finish or discard your current session before starting another.')+btn('start:'+s.plan,'Return to workout','primary wide'));break}
+ if(s&&s.plan!==i){dialog('Workout in progress',note('Finish or discard your current session before starting another.')+btn('resumeSession','Return to workout','primary wide'));break}
  slide=i;state.session??={plan:i,start:Date.now(),time:0,done:[]};save();render();routine(i,true);break
  case 'pause':if(s.start){s.time+=Date.now()-s.start;s.start=0}else s.start=Date.now();save();routine(s.plan,true);break
  case 'discard':confirmAction('Discard workout?','This clears your timer and completed exercises.','discardYes','Discard');break
@@ -162,7 +164,7 @@ function action(a,arg){
  case 'join':
   state.joined=true;state.start=key()
   if(hub?.signed&&hub.challengeStats?.id){
-   fetch('/api/challenges/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId:hub.challengeStats.id,weeklyGoalSnapshot:state.goal})}).then(()=>sync()).catch(()=>{})
+   gymFetch('/api/challenges/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challengeId:hub.challengeStats.id,weeklyGoalSnapshot:state.goal})}).then(()=>sync()).catch(()=>{})
   }
   commit('Challenge joined');break
  case 'region':chooseArea();break

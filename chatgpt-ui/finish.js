@@ -1,7 +1,7 @@
 'use strict'
 // Entry, navigation, local preferences, 4-step survey, standalone PHP Auth, and Gym Owner / Admin Desk.
 let appReady=false,scope='guest',draft=null,stage=0,destination='',flowReturn='',startedNative=false,authMode='login'
-const navTitles={Today:'Today',Workouts:'Workouts',Nutrition:'Nutrition',Dashboard:'Progress',Discover:'Gyms',Community:'Community',Creators:'People',Marketplace:'Shop',Settings:'Settings'}
+const navTitles={Today:'Today',Workouts:'Train',Nutrition:'Food',Dashboard:'Progress',Discover:'Gyms',Community:'Discover',Creators:'People',Marketplace:'Marketplace',Settings:'Settings'}
 const primaryNav={Today:'Today',Workouts:'Train',Community:'Discover',Nutrition:'Food',Dashboard:'Progress'}
 const deviceKey=k=>scope==='guest'&&k==='logs'?'gymup:v1':scope==='guest'&&k==='shop'?'gymup:shop':'gymup:'+scope+':'+k
 const localRead=(k,def)=>{try{return JSON.parse(localStorage.getItem(deviceKey(k))||'null')??def}catch{return def}}
@@ -18,16 +18,16 @@ function readRoute(){
  return Object.hasOwn(navTitles,name)||['Setup','SignIn'].includes(name)?name:defaultScreen()
 }
 function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
-async function refreshShop(){
+async function refreshSharedPages(){
  if(!['Marketplace','Creators','Community'].includes(page)||working||modal.open||!appReady)return
  await sync()
  if(['Marketplace','Creators','Community'].includes(page)&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShop()})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSharedPages()})
 function openScreen(name){
  closeModal();page=name;week=0;studio=false
  applyOptions();render()
- if(['Marketplace','Community','Creators'].includes(name))refreshShop()
+ if(['Marketplace','Community','Creators'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
   if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
@@ -84,7 +84,7 @@ function loadDevice(){
 
 async function launch(){
  await sync();loadDevice()
- appReady=true;document.body.classList.remove('booting')
+ appReady=true;document.body.classList.remove('booting');finishSplash()
  if(hub.signed)flushProgress()
  if(location.hash.startsWith('#Recover/')){
   const [,token,mail]=location.hash.split('/')
@@ -119,9 +119,10 @@ const tile=(a,icon,title,detail='')=>btn(a,`<span class="menuIcon">${I(icon,19)}
 const canOpenDesk=()=>hub.signed&&['GYM_STAFF','OPERATOR'].includes(hub.userRole)
 
 function menuSheet(){
- const places=[['Discover','MapPin','Gyms'],['Marketplace','ShoppingBag','Marketplace'],['Dashboard','ChartSpline','My progress'],['Settings','Settings','Settings']]
+ const places=[['Discover','MapPin','Gyms'],['Marketplace','ShoppingBag','Marketplace'],['Creators','Users','People'],['Settings','Settings','Settings']]
  dialog('Menu',`<div class="sheetBody">
  ${btn('nav:Dashboard',privateAvatar()+`<span><strong>${E(privateName())}</strong><small>${hub.signed?E(hub.userEmail||'Signed in'):'Guest on this device'}</small></span>`+I('ChevronRight',18),'personSummary')}
+ <div class="quickAppearance">${themeControl()}</div>
  <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
  ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Manage visits, supplements & reports'):''}
  ${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
@@ -135,7 +136,7 @@ function showUpdates(){
  const o=profileOptions()
  state.read=true;state.orderToken=ordersToken();save();render()
  let rows=o.orders?orderNotice():''
- if(o.training)rows+=listItem('Dumbbell',state.session?'Resume your session':'Your next workout',plans[slide].slice(0,2).join(' '),circle('details:'+slide,'ChevronRight','Workout plan'))+listItem('Trophy','4-week consistency',state.joined?'View your progress.':'Join the challenge.',circle('challenge','ChevronRight','View challenge'))
+ if(o.training)rows+=listItem('Dumbbell',state.session?'Resume your session':'Your next workout',state.session?sessionTitle(state.session):plans[slide].slice(0,2).join(' '),circle(state.session?'resumeSession':'details:'+slide,'ChevronRight',state.session?'Resume workout':'Workout plan'))+listItem('Trophy','4-week consistency',state.joined?'View your progress.':'Join the challenge.',circle('challenge','ChevronRight','View challenge'))
  dialog('Notifications',(rows||empty('You’re all caught up.'))+btn('nav:Settings','Notification settings','wide text'))
 }
 
@@ -155,9 +156,13 @@ function settingsPage(){
  ${tile('pGoals','Target','Fitness & nutrition goals',state.goal+' sessions per week · '+number(state.cal)+' kcal daily')}
  ${tile('pEdit','Scale','Body details & units',p.unit==='kg'?'Kilograms':'Pounds')}
  ${tile('pHealth','HeartPulse','Apple Health',healthData()?nativeData?'HealthKit active':'Imported on this device':bridge()?'Connect HealthKit':'Import from iPhone')}</section></div>
- <div class="settingStack"><section class="card settingGroup"><h2>App preferences</h2>
+ <div class="settingStack preferences"><section class="card settingGroup lookSettings"><h2>Appearance</h2>
+ ${themeControl()}
+ ${tile('lookWidgets','PanelsTopLeft','Today widgets',todayWidgets().enabled.length+' visible · Choose and arrange cards')}
+ ${toggleOption('motion','Motion effects','Animate charts, the logo and page transitions.')}</section>
+ <section class="card settingGroup"><h2>App preferences</h2>
  <label class="landingChoice">Open Gym Up on<select id="landingChoice">${Object.keys(pages).map(x=>`<option value="${x}" ${x===o.start?'selected':''}>${navTitles[x]}</option>`).join('')}</select></label>
- ${toggleOption('motion','Motion effects','Animate charts and page transitions.')}</section>
+ </section>
  <section class="card settingGroup"><h2>In-app notifications</h2>
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
@@ -206,7 +211,7 @@ async function authSubmit(form,f){
  task(async()=>{
   if(form.id==='u-recovery'){
    const token=recoveryDetails
-   const r=await fetch(token?'/api/auth/recover':'/api/auth/forgot',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...f,...token})})
+   const r=await gymFetch(token?'/api/auth/recover':'/api/auth/forgot',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({...f,...token})})
    if(!r.ok)throw Error((await r.json()).error||'Please try again later.')
    recoveryDetails=null
    if(token){location.replace('/#SignIn');location.reload();return}
@@ -218,11 +223,12 @@ async function authSubmit(form,f){
    ?{email:f.email,password:f.password}
    :{email:f.email,password:f.password,displayName:f.displayName,isAdultConfirmed:!!f.adult}
   payload.remember=!!f.remember
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  const res=await gymFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
   const data=await res.json()
   if(!res.ok)throw Error(data.error||'Authentication failed.')
   closeModal()
-  location.hash='#Today'
+  const next=destination||(!isEntry()&&page!=='Settings'?page:'')
+  history.replaceState(null,'',location.pathname+location.search+(next?'#'+next:''))
   location.reload()
  })
 }
@@ -275,13 +281,13 @@ function uiAction(a,id){
  case 'utab':authModal(id);break
  case 'udemo':
   task(async()=>{
-   const res=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:id,demoSwitch:true})})
+   const res=await gymFetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:id,demoSwitch:true})})
    if(!res.ok)throw Error('Could not switch demo account.')
    closeModal();location.hash='#Today';location.reload()
   });break
  case 'usignout':
   task(async()=>{
-   const result=await fetch('/api/auth/logout',{method:'POST'})
+   const result=await gymFetch('/api/auth/logout',{method:'POST'})
    if(!result.ok)throw Error('Could not sign out. Please try again.')
    closeModal();location.hash='#SignIn';location.reload()
   });break
@@ -313,6 +319,7 @@ document.addEventListener('change',e=>{
  if(!el.dataset.pref&&el.id!=='landingChoice')return
  const k=el.dataset.pref||'start'
  state.options={...profileOptions(),[k]:k==='start'?el.value:el.checked}
+ if(k==='motion')localStorage.setItem('gymup:reduceMotion',el.checked?'0':'1')
  applyOptions();save();headerView();toast('Preference saved')
 })
 
@@ -402,4 +409,9 @@ function nextStep(){
  destination='';flowReturn=''
  history.replaceState(null,'',location.pathname+'#'+target);route();toast(again?'Preferences saved':'Your dashboard is ready')
 }
-launch()
+launch().catch(()=>{
+ const splash=$('#boot')
+ if(splash)splash.remove()
+ document.body.classList.remove('booting')
+ main.innerHTML='<section class="card launchIssue"><h2>Couldn’t open Gym Up</h2>'+note('Check your connection and browser storage, then try again.')+btn('uretry','Try again','primary')+'</section>'
+})

@@ -4,6 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f6f6f4">
+  <script>
+    // Set color and motion before CSS loads, including on the welcome screen.
+    (() => {
+      const root = document.documentElement
+      let mode = 'System'
+      try {
+        mode = localStorage.getItem('gymup:theme') || mode
+        if (localStorage.getItem('gymup:reduceMotion') === '1') root.classList.add('stillUI')
+      } catch {}
+      root.dataset.preference = mode
+      root.dataset.theme = mode === 'Dark' || (mode === 'System' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+    })()
+  </script>
   <title>Gym Up — Today</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
@@ -15,10 +28,18 @@
   <link rel="stylesheet" href="explore.css">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="community.css">
+  <link rel="stylesheet" href="appearance.css">
   <link rel="preload" as="image" href="images/welcome.webp">
 </head>
 <body class="booting">
-  <div id="boot"><img alt="Gym Up" src="mark.svg"></div>
+  <div id="boot" role="status" aria-label="Loading Gym Up">
+    <div class="bootLockup">
+      <svg class="brandMotion" viewBox="0 0 46 38" aria-hidden="true">
+        <path d="M0 33 13 5h9L9 33z"/><path d="M13 33 26 5h9L22 33z"/><path d="M26 33 36 12 41 22 36 33z"/>
+      </svg><span>GYM UP</span>
+    </div>
+  </div>
+  <div id="workMark" role="status" aria-label="Loading" hidden></div>
   <header>
     <div class="wrap top">
       <button data-do="nav:Today" class="brand" aria-label="Gym Up home"><img src="mark.svg" alt="">GYM UP</button>
@@ -38,6 +59,7 @@
   <script src="explore.js"></script>
   <script src="studio.js"></script>
   <script src="community.js"></script>
+  <script src="appearance.js"></script>
   <script src="finish.js"></script>
 </body>
 </html>

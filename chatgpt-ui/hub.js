@@ -68,7 +68,7 @@ let requestNo=0
 async function sync(){
  const ticket=++requestNo
  try{
-  const response=await fetch('/api/feed',{cache:'no-store'})
+  const response=await gymFetch('/api/feed',{cache:'no-store'})
   if(!response.ok)throw new Error()
   const data=await response.json()
   if(ticket===requestNo){
@@ -80,7 +80,7 @@ async function sync(){
  loaded=true
 }
 async function update(d){
- const res=await fetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1','Accept':'application/json','X-Gym-Profile':scope},body:JSON.stringify(d)})
+ const res=await gymFetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1','Accept':'application/json','X-Gym-Profile':scope},body:JSON.stringify(d)})
  const data=await res.json()
  if(!res.ok)throw Error(data.error||data.message||'Could not save changes.')
  await sync()
@@ -88,7 +88,7 @@ async function update(d){
 }
 function finishHub(msg){closeModal();render();if(msg)toast(msg)}
 function failHub(e){let message=e.message||'Please try again.';if(modal.open){modal.querySelector('.issue')?.remove();modal.insertAdjacentHTML('afterbegin',`<p class="issue" role="alert">${E(message)}</p>`);modal.scrollTop=0}else toast(message)}
-async function task(work){if(working)return;working=true;document.body.classList.add('pending');try{await work()}catch(e){failHub(e)}finally{working=false;document.body.classList.remove('pending')}}
+async function task(work){if(working)return;working=true;const end=startMark();document.body.classList.add('pending');try{await work()}catch(e){failHub(e)}finally{end();working=false;document.body.classList.remove('pending')}}
 function homeShop(){return `<section class="crossroads">${btn('nav:Community',photo('squad')+'<span>Community<small>Meet training partners and coaches</small></span>'+I('ChevronRight'),'jump') }${btn('nav:Marketplace',photo('bands')+'<span>Marketplace<small>Shop training plans and gym gear</small></span>'+I('ChevronRight'),'jump')}</section>`}
 const warning=()=>offline?`<div class="issue">Offline · Showing examples and local records. ${btn('xrefresh','Retry','text')}</div>`:''
 function marketplace(){
@@ -252,7 +252,7 @@ function hubAction(a,id){task(async()=>{
   await saveDraft(form);finishHub('Private draft saved on this device');break}
  case 'xorders':await sync();render();dialog('Orders',`<h3>Purchases</h3>${purchases().map(orderRow).join('')||empty('No purchases yet.')}<h3>Sales</h3>${sales().map(orderRow).join('')||empty('No requests yet.')}${btn('xstudio','Seller studio','primary wide')}`);break
  case 'xpay':case 'xverify':{
-  const r=await fetch('/api/checkout/'+encodeURIComponent(id)+(a==='xverify'?'/verify':''),{method:'POST',headers:{Accept:'application/json','X-Gym-Profile':scope}})
+  const r=await gymFetch('/api/checkout/'+encodeURIComponent(id)+(a==='xverify'?'/verify':''),{method:'POST',headers:{Accept:'application/json','X-Gym-Profile':scope}})
   if(!r.ok){orderDetails(o);throw Error(a==='xpay'?'Could not open test checkout. Try again.':'Payment not confirmed. Check again after checkout.')}
   if(a==='xpay'){location.assign((await r.json()).url);return}
   await sync();render();orderDetails(order(id));toast('Test payment verified');break

@@ -50,7 +50,7 @@ function selectArea(label){
  closeModal();render()
 }
 function exploreBar(){
- return `<div class="exploreBar"><div class="segments">${[['Community','Feed'],['Creators','Creators'],['Discover','Gyms'],['Marketplace','Shop']].map(([id,name])=>btn('nav:'+id,name,page===id?'chosen':'')).join('')}</div>${['Community','Creators'].includes(page)?'':btn('region',I('MapPin',16)+'<span>'+E(browseArea||'All Nigeria')+'</span>'+I('ChevronDown',14),'locate','Change location, '+E(browseArea||'All Nigeria'))}</div>`
+ return `<div class="exploreBar"><div class="segments">${[['Community','Feed'],['Creators','People'],['Discover','Gyms'],['Marketplace','Shop']].map(([id,name])=>btn('nav:'+id,name,page===id?'chosen':'',id==='Creators'?'People and creators':name)).join('')}</div>${['Community','Creators'].includes(page)?'':btn('region',I('MapPin',16)+'<span>'+E(browseArea||'All Nigeria')+'</span>'+I('ChevronDown',14),'locate','Change location, '+E(browseArea||'All Nigeria'))}</div>`
 }
 function placeOptions(q=''){
  const locations=[...new Set([...catalogue,...gymList().map(gymArea),...(hub.items||[]).map(x=>canonicalPlace(x.pickupArea))].filter(Boolean))]
@@ -172,7 +172,7 @@ function librarySelect(key,values){
 function workouts(){
  const f=trainFilter
  return head('Training library','Train',logButton())+
- (state.session?btn('start:'+state.session.plan,I('Play',16,true)+'Resume '+E(sessionTitle(state.session))+I('ChevronRight',16),'resumeTraining'):'')+
+ (state.session?btn('resumeSession',I('Play',16,true)+'Resume '+E(sessionTitle(state.session))+I('ChevronRight',16),'resumeTraining'):'')+
  `<div class="trainBar"><div class="segments">${['Workouts','Exercises','Muscle map'].map(v=>btn('libView:'+v,v,f.view===v?'chosen':'')).join('')}</div>${f.view==='Muscle map'?'<small>Tap a muscle to find exercises</small></div><div id="workoutRows" aria-live="polite">'+mapPanel()+'</div>':`<label class="search wideSearch">${I('Search',18)}<input type="search" aria-label="Search training library" id="libQuery" placeholder="Workout, exercise or muscle" value="${E(f.query)}"></label></div>
  <div class="libFilters">${librarySelect('kit',['Equipment','No equipment','Dumbbells','Gym','Chair'])}${librarySelect('limit',['Any length','15 min or less','20 min or less','30 min or less'])}${librarySelect('level',['Level','Beginner','Intermediate'])}${f.view==='Workouts'?btn('libSaved',I('Bookmark',16,f.saved)+'<span>Saved</span>','libSave '+(f.saved?'selected':''),'Saved workouts'):''}</div>
  <div id="workoutRows" aria-live="polite">${workoutRows()}</div>`}

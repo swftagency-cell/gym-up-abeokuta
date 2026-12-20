@@ -60,7 +60,7 @@ function community(){
  <div class="socialMain">
  <div class="card shareBar"><div class="row">${btn(me?'xperson:'+me.id:'xmember',me?avatar(me.id):I('CircleUserRound',31),'myFace','My community profile')+btn('xpost','What did you train today?','composeBtn')}</div>
  <div class="row">${btn('xpost',I('ImagePlus',17)+'Post a photo','text')}${btn('socialWeek',I('TrendingUp',17)+'Share progress','text')}</div></div>
- <div class="feedNav">${['For you','Following','Progress'].map(v=>btn('xfeed:'+v,v==='For you'?'Latest':v,v===feed?'current':'',v==='Following'?'Following feed':'')).join('')}</div>
+ <div class="feedNav">${['For you','Following','Progress'].map(v=>btn('xfeed:'+v,v==='For you'?'Latest':v==='Progress'?'Milestones':v,v===feed?'current':'',v==='Following'?'Following feed':'')).join('')}</div>
  ${selected.map(postCard).join('')||`<div class="welcomeFeed">${photo('squad')}<div><h2>${emptyFeed[0]}</h2><p>${emptyFeed[1]}</p>${btn(emptyFeed[2],emptyFeed[3],'primary orange')}</div></div>`}
  </div><aside>
  <div class="card sideProfile">${me?person(me,publicRole(me),circle('xmember','Pencil','Edit profile'))+profileCounts(me):'<h2>Community profile</h2>'+note('Choose a public name and interests to follow people and post updates.')+btn('xmember','Set up profile','primary wide')}

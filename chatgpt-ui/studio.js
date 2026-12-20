@@ -36,18 +36,21 @@ const demoThumb=name=>`<span class="filmThumb"><img loading="lazy" alt="" src="d
 const exerciseCard=m=>btn('movement:'+m.id,demoThumb(m.name)+'<span><b>'+E(m.name)+'</b><small>'+m.muscle+' · '+m.kit+'</small></span>'+I('ChevronRight',17),'movement filmRow')
 function showFilm(name,back=''){
  const [file,cue,speed=1]=techniques[name],m=exercises.find(x=>x.name===name)
- const autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData
- const quick=state.session?btn('start:'+state.session.plan,'Return to '+E(sessionTitle(state.session)),'primary wide'):
+ const autoplay=profileOptions().motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData
+ const quick=state.session?btn('resumeSession','Return to '+E(sessionTitle(state.session)),'primary wide'):
   btn('fitSolo:'+m.id,I('Play',15,true)+'Start this exercise','primary wide orange')
  const links=m.links.map(i=>{
   const [a,b,pic,min,level]=plans[i]
   return btn('details:'+i,photo(pic)+'<span><b>'+a+' '+b+'</b><small>'+min+' min · '+level+'</small></span>'+I('ChevronRight',17),'movement')
  }).join('')
  dialog(E(name),`<video id="demoFilm" preload="metadata" muted playsinline controls loop poster="demos/${file}.jpg" aria-label="${E(name)} movement demonstration" src="demos/${file}.mp4"></video>
- <div class="between filmNote"><span>${file.includes('-')?'Technique video':'Illustrated guide'}</span>${btn('fitSpeed','0.5× speed','pill')}</div>
+ <div class="between filmNote">${inlineLoader()}<span>${file.includes('-')?'Technique video':'Illustrated guide'}</span>${btn('fitSpeed','0.5× speed','pill')}</div>
  <p class="cue">${cue}</p><div class="exerciseMeta">${I('Target',16)} ${m.muscle} · ${m.kit}</div>
  ${back?btn(back,I('ArrowLeft',16)+'Back to workout','primary wide'):quick+'<h3 class="filmPlans">Included in</h3>'+links}`)
  const v=$('#demoFilm')
+ const waiting=()=>v.classList.add('buffering'),ready=()=>v.classList.remove('buffering')
+ v.addEventListener('waiting',waiting)
+ for(const event of ['playing','canplay','pause','error'])v.addEventListener(event,ready)
  v.dataset.rate=speed;v.playbackRate=speed
  v.onerror=()=>{if(v.isConnected)toast('Video unavailable. Try opening it again.')}
  if(autoplay)v.play().catch(()=>{})
@@ -134,7 +137,7 @@ function routine(i,running=false){
  const [a,b,img,min,level,moves]=plans[i],s=state.session
  if(!running){
   dialog(a+' '+b,photo(img,'cover')+note(min+' minutes · '+level+' · '+moves.length+' exercises')+
-   btn('start:'+i,I('Play',15,true)+(s?.plan===i?s.solo?'Resume exercise':'Resume workout':'Start workout'),'primary wide orange')+
+   btn(s?.plan===i?'resumeSession':'start:'+i,I('Play',15,true)+(s?.plan===i?s.solo?'Resume exercise':'Resume workout':'Start workout'),'primary wide orange')+
    moves.map((name,j)=>btn('fitPreview:'+i+'.'+j,demoThumb(name)+'<span><b>'+name+'</b><small>'+planDose(i)+'</small></span>','movement filmRow')).join(''))
   return
  }

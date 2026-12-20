@@ -43,7 +43,7 @@ function stopCamera(){
 function loadNet(){
  if(!modelPromise)modelPromise=(window.tf?Promise.resolve():new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src='tf.min.js';script.onload=resolve;script.onerror=reject;document.head.append(script)
- })).then(async()=>{await tf.setBackend('cpu');await tf.ready();const [base,refs]=await Promise.all([tf.loadLayersModel('model/model.json'),fetch('model/foods.json').then(r=>r.json())])
+ })).then(async()=>{await tf.setBackend('cpu');await tf.ready();const [base,refs]=await Promise.all([tf.loadLayersModel('model/model.json'),gymFetch('model/foods.json').then(r=>r.json())])
  const net=tf.model({inputs:base.inputs,outputs:[base.outputs[0],base.getLayer('global_average_pooling2d_1').output]})
  return {net,refs}}).catch(e=>{modelPromise=null;throw e})
  return modelPromise
@@ -177,12 +177,15 @@ async function startBarcodeCamera(){
  }
 }
 
+let barcodeLookup=0
 async function lookupBarcode(code){
  const clean=String(code||'').trim();if(!clean)return
- const target=$('#barcodeResult');if(target)target.innerHTML=note('Looking up '+escapeHTML(clean)+' in the catalogue…')
+ const target=$('#barcodeResult');if(!target)return
+ const lookup=String(++barcodeLookup);target.dataset.lookup=lookup;target.innerHTML=note('Looking up '+escapeHTML(clean)+' in the catalogue…')
  try{
-  const res=await fetch('/api/nutrition/scan-barcode?code='+encodeURIComponent(clean))
+  const res=await gymFetch('/api/nutrition/scan-barcode?code='+encodeURIComponent(clean))
   const data=await res.json()
+  if(!target.isConnected||target.dataset.lookup!==lookup)return
   if(!data.found||!data.item){
    if(target)target.innerHTML=note('No match found for barcode '+escapeHTML(clean)+'. Log it with Custom calories below.')+btn('custom','Enter custom calories','pill wide')
    return
@@ -192,23 +195,26 @@ async function lookupBarcode(code){
    `<form id="manual" data-source="BARCODE">${slotSelectHtml()}${input('Food name','name',it.name,'required maxlength="90"')}${input('Calories in this serving','kcal',it.caloriesKcal,'required type="number" min="0" max="99999"')}<div class="fields">${input('Protein (g)','p',Math.round(it.proteinG),'type="number" min="0" max="999" step="any"')}${input('Carbs (g)','c',Math.round(it.carbsG),'type="number" min="0" max="999" step="any"')}${input('Fat (g)','f',Math.round(it.fatG),'type="number" min="0" max="999" step="any"')}</div>${submit('Confirm & log food')}</form>`+
    btn('barcode','Scan another barcode','wide text'))
  }catch{
-  if(target)target.innerHTML=note('Could not reach barcode service. Try Custom food.')
+  if(target.isConnected&&target.dataset.lookup===lookup)target.innerHTML=note('Could not reach barcode service. Try Custom food.')
  }
 }
 
 async function analyzeHintOnly(hint){
  dialog('Estimating plate…',note('Matching "'+escapeHTML(hint)+'" against Gym Up’s food library…'))
+ const waiting=$('#modalTitle')
  try{
-  const res=await fetch('/api/nutrition/scan-photo',{
+  const res=await gymFetch('/api/nutrition/scan-photo',{
    method:'POST',
    headers:{'Content-Type':'application/json'},
    body:JSON.stringify({mealHint:hint})
   })
   const ai=res.ok?await res.json():null
+  if(!waiting.isConnected)return
   lastAiPlate=ai
   if(!ai?.items?.length){dialog('No match yet',note('Try a specific dish, or search and choose a portion below.')+foodForm('')+btn('scan','Try again','wide text'));return}
   dialog('Review AI meal estimate',renderAiPlateHtml(ai)+foodForm('')+btn('scan','Back to scanner','wide text'))
  }catch{
+  if(!waiting.isConnected)return
   dialog('Add food',foodForm(''))
  }
 }
@@ -255,10 +261,10 @@ async function analyze(img){
  canvas.width=canvas.height=448;ctx.drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,448,448)
  const dataUrl=canvas.toDataURL('image/jpeg',.85)
  stopCamera();const id=scanId
- dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${note('Looking for a match…')}${btn('food','Add manually','text wide')}</div>`)
+ dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${inlineLoader()}${note('Looking for a match…')}${btn('food','Add manually','text wide')}</div>`)
 
  // Run PHP Backend AI Vision / Nigerian Meal Engine in parallel with on-device TF.js MobileNet
- const aiPromise=!allowCloud?Promise.resolve(null):fetch('/api/nutrition/scan-photo',{
+ const aiPromise=!allowCloud?Promise.resolve(null):gymFetch('/api/nutrition/scan-photo',{
   method:'POST',
   headers:{'Content-Type':'application/json'},
   body:JSON.stringify({imageBase64:dataUrl,mimeType:'image/jpeg',mealHint:hintVal||undefined})

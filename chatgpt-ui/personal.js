@@ -142,7 +142,7 @@ function stopImport(){readSeq++;healthWorker?.terminate();healthWorker=null;heal
 function readExport(file){
  stopImport()
  const id=readSeq
- dialog('Reading Apple Health',`<div class="reading">${healthIcon()}<p>Checking the last 90 days on this device…</p><progress value="0" max="100"></progress></div>${btn('close','Cancel','pill wide')}`)
+ dialog('Reading Apple Health',`<div class="reading">${inlineLoader()}<p>Checking the last 90 days on this device…</p><progress value="0" max="100"></progress></div>${btn('close','Cancel','pill wide')}`)
  const fail=message=>{if(id!==readSeq)return;stopImport();dialog('Couldn’t import',note(E(message))+btn('pHealth','Try again','primary wide'))}
  try{
  const worker=healthWorker=new Worker('health-reader.js')

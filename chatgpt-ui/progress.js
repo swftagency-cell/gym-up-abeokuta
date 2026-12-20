@@ -79,7 +79,7 @@ async function flushProgress(){
  try{
   while(pending.length){
    const op=pending[0],[url,data]=recordRequest(op)
-   const r=await fetch(url,{method:data?'POST':'DELETE',headers:{'Content-Type':'application/json',Accept:'application/json','X-Gym-Profile':scope},
+   const r=await gymFetch(url,{method:data?'POST':'DELETE',headers:{'Content-Type':'application/json',Accept:'application/json','X-Gym-Profile':scope},
     body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(15000)})
    if(!r.ok&&!(op.remove&&r.status===404))throw Error(r.status===401?'Sign in again to sync':'Changes waiting to sync')
    if(op.entry){
