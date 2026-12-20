@@ -56,6 +56,7 @@ final class MemberProgress
             ->map(fn (WorkoutSession $w) => [
                 'serverId' => $w->id, 'idem' => $w->client_idempotency_key,
                 'title' => $w->title, 'category' => $w->category, 'mins' => $w->duration_min,
+                'setLog' => $w->set_log ?? [],
                 'day' => $w->performed_at->timezone(Lagos::TZ)->toDateString(),
             ])->all();
         $data['meals'] = $user->mealLogs()->with('items')->latest('logged_at')->latest('id')->get()
