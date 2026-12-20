@@ -19,9 +19,16 @@ function readRoute(){
  return Object.hasOwn(navTitles,name)||['Setup','SignIn'].includes(name)?name:defaultScreen()
 }
 function replaceRoute(name){history.replaceState(null,'',location.pathname+'#'+name)}
+async function refreshShop(){
+ if(page!=='Marketplace'||working||modal.open||!appReady)return
+ await sync()
+ if(page==='Marketplace'&&!working&&!modal.open&&!document.activeElement?.matches('input,textarea,select'))render()
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShop()})
 function openScreen(name){
  closeModal();page=name;week=0;studio=false
  applyOptions();render()
+ if(name==='Marketplace')refreshShop()
  window.scrollTo(0,0)
  if(!isEntry()){
   if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
@@ -170,6 +177,7 @@ function authModal(mode=authMode){
    ${!isLogin?input('Full name','displayName','','required minlength="2" maxlength="60" placeholder="e.g. Tobi Adeyemi"'):''}
    ${input('Email address','email','','required type="email" autocomplete="email" placeholder="you@example.com"')}
    ${input('Password','password','',isLogin?'required type="password" autocomplete="current-password"':'required type="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"')}
+   <label class="opt" style="margin:10px 0"><input type="checkbox" name="remember"><span>Keep me signed in for 14 days<small>Use only on a personal device.</small></span></label>
    ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" required><span>I am 18 or older and accept the Gym Up privacy notice.</span></label>`:''}
    ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary><p>Gym Up stores your email, profile, workouts, meals, goals and orders to provide your account. Community posts and listings are public. Apple Health imports, body measurements and private profile photos stay in this browser. AI photo analysis is optional and sends your image to Gym Up and Google Gemini. Export your account data in Settings.</p></details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):''}
    ${submit(isLogin?'Sign in':'Create account & start')}
@@ -203,6 +211,7 @@ async function authSubmit(form,f){
   const payload=isLogin
    ?{email:f.email,password:f.password}
    :{email:f.email,password:f.password,displayName:f.displayName,isAdultConfirmed:!!f.adult}
+  payload.remember=!!f.remember
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
   const data=await res.json()
   if(!res.ok)throw Error(data.error||'Authentication failed.')
@@ -266,7 +275,8 @@ function uiAction(a,id){
   });break
  case 'usignout':
   task(async()=>{
-   await fetch('/api/auth/logout',{method:'POST'})
+   const result=await fetch('/api/auth/logout',{method:'POST'})
+   if(!result.ok)throw Error('Could not sign out. Please try again.')
    closeModal();location.hash='#SignIn';location.reload()
   });break
  case 'udesk':openDeskModal();break
