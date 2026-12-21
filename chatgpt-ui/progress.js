@@ -71,7 +71,7 @@ function recordRequest(op){
  const e=op.entry, common={clientIdempotencyKey:e.idem,day:e.day}
  if(workout)return [url,{...common,title:e.title,category:e.category||'Strength',durationMin:e.mins,setLog:e.setLog,programmeId:e.programmeId,programmeDay:e.programmeDay}]
  return [url,{...common,mealType:(e.slot||'Lunch').toUpperCase(),source:op.source,userConfirmed:true,
-  items:[{name:e.name,quantity:1,unitLabel:e.grams?e.grams+' g':'1 serving',caloriesKcal:e.kcal,proteinG:e.p||0,carbsG:e.c||0,fatG:e.f||0}]}]
+  items:e.items||[{name:e.name,quantity:1,unitLabel:e.grams?e.grams+' g':'1 serving',caloriesKcal:e.kcal,proteinG:e.p||0,carbsG:e.c||0,fatG:e.f||0}]}]
 }
 async function flushProgress(){
  if(sending||!hub.signed)return

@@ -358,6 +358,15 @@ class ChatGptHubController extends Controller
         $op = (string) $request->input('op', '');
         $myMember = HubMember::where('user_id', $user->id)->first();
 
+        if ($op === 'workout_preferences') {
+            $text = $request->validate(['request'=>'required|string|max:240'])['request'];
+            $suggestion = \Illuminate\Support\Facades\RateLimiter::attempt(
+                'week-suggest:'.$user->id, 8,
+                fn () => app(\App\Services\TrainingAssistant::class)->interpret($text), 60
+            ) ?: [];
+            return response()->json(['preferences'=>$suggestion]);
+        }
+
         if ($op === 'branch') {
             return $this->branchAction($request, $user, $myMember);
         }
