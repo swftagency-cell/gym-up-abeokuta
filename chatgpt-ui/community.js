@@ -40,7 +40,7 @@ function creators(){
  return head('Discover','People',refresh()+circle(hub.me?'xperson:'+hub.me:'xmember','CircleUserRound','My community profile'))+exploreBar()+warning()+
  `<div class="peopleTools"><label class="search wideSearch">${I('Search',18)}<input id="peopleSearch" type="search" value="${E(peopleFilter.query)}" aria-label="Find people" placeholder="Search by name or interest"></label><div class="row">${select('role','Profile type',peopleRoles)}${select('topic','Training interest',['All interests',...specialties])}</div></div>
  <div id="peopleList" aria-live="polite">${directory()}</div>
- <div class="joinPeople">${I('UserRoundPlus',22)}<span>${hub.me?'Keep your public profile up to date.':'Coach, creator or training partner? Introduce yourself.'}</span>${btn('xmember',hub.me?'Edit profile':'Create profile','pill')}</div>`
+ <div class="joinPeople">${I('UserRoundPlus',22)}<span>${hub.me?'Keep your community profile up to date.':'Coach, creator or training partner? Introduce yourself.'}</span>${btn('xmember',hub.me?'Edit profile':'Create profile','pill')}</div>`
 }
 document.addEventListener('change',({target:t})=>{
  if(t.dataset.people){
@@ -111,10 +111,10 @@ function newPost(workout){
  const ready=state.workouts.filter(w=>w.serverId),week=sharedData('week')
  const selected=workout==='week'?(week?'week':ready[0]?.serverId):workout?.serverId
  if(workout&&!selected)return dialog('Share progress',note(ready.length||state.workouts.length?'Wait for your workout to sync, then try again.':'Log a workout to create a progress card.')+btn('nav:Workouts','Open training','primary wide'))
- dialog('Share an update',`<form id="xpost">${area('Public post','body','',1000,1,'What happened in training today?')}
+ dialog('Share an update',`<form id="xpost">${area(hub.profileHidden?'Private post':'Public post','body','',1000,1,'What happened in training today?')}
  ${ready.length?`<label>Progress card<select id="shareActivity"><option value="">No card</option>${week?'<option value="week">Last 7 days</option>':''}${ready.map(w=>'<option value="'+E(w.serverId)+'">'+E(w.title)+' · '+pretty(w.day)+' · '+w.mins+' min</option>').join('')}</select></label><div id="sharePreview"></div>`:''}
  ${imageInput()}${active.length?`<label>Feature a listing<select name="listing"><option value="">None</option>${active.map(x=>`<option value="${x.id}">${E(x.title)}</option>`).join('')}</select></label>`:''}
- ${note('Anyone can see this post, including the photo and any card you attach.') }${submit('Publish post')}</form>`)
+ ${note(hub.profileHidden?'Only you can see this post until you make your community profile public.':'Anyone can see this post, including the photo and any card you attach.') }${submit('Publish post')}</form>`)
  if(ready.length){$('#shareActivity').value=selected||'';updateSharePreview()}
 }
 function sharePayload(form){

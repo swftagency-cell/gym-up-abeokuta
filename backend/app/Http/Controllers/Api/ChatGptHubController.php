@@ -51,7 +51,10 @@ class ChatGptHubController extends Controller
         $follows = HubLink::where('kind', 'follow');
         $followers = (clone $follows)->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total', 'target');
         $following = (clone $follows)->selectRaw('owner, count(*) as total')->groupBy('owner')->pluck('total', 'owner');
-        $members = HubMember::orderBy('created_at')->get()->map(fn (HubMember $m) => [
+        $privateUsers = \App\Models\UserAppState::where('state_json->profileHidden', true)
+            ->when($user,fn($q)=>$q->where('user_id','!=',$user->id))->pluck('user_id');
+        $privateMembers = HubMember::whereIn('user_id',$privateUsers)->pluck('id');
+        $members = HubMember::whereNotIn('id',$privateMembers)->orderBy('created_at')->get()->map(fn (HubMember $m) => [
             'id' => $m->id,
             'name' => $m->name,
             'role' => $m->role,
@@ -63,7 +66,7 @@ class ChatGptHubController extends Controller
             'photo' => $m->photo,
         ])->values()->all();
 
-        $visible = HubPost::where('is_hidden', false)->orderByDesc('created_at')->orderByDesc('id');
+        $visible = HubPost::whereNotIn('owner',$privateMembers)->where('is_hidden', false)->orderByDesc('created_at')->orderByDesc('id');
         $rows = (clone $visible)->limit(80)->get();
         if ($meId) {
             // Keep quieter accounts visible even after the main feed fills up.
@@ -116,7 +119,7 @@ class ChatGptHubController extends Controller
                 ];
             })->values()->all();
 
-        $comments = HubComment::whereIn('post_id', $rows->modelKeys())
+        $comments = HubComment::whereNotIn('owner',$privateMembers)->whereIn('post_id', $rows->modelKeys())
             ->orderByDesc('created_at')->orderByDesc('id')->limit(1000)->get()->reverse()
             ->map(fn (HubComment $c) => [
                 'id' => $c->id,
@@ -318,6 +321,7 @@ class ChatGptHubController extends Controller
             'programmes' => $this->programmes($user, $meId),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
+            'profileHidden' => $signed && \App\Models\UserAppState::where('user_id',$user->id)->where('state_json->profileHidden',true)->exists(),
             'requiresCheckout' => config('gymup.require_test_checkout'),
             'testCheckout' => TestCheckoutController::enabled(),
             'recoveryAvailable' => config('gymup.recovery'),
@@ -357,6 +361,10 @@ class ChatGptHubController extends Controller
 
         $op = (string) $request->input('op', '');
         $myMember = HubMember::where('user_id', $user->id)->first();
+
+        if ($op === 'control') {
+            return app(MemberControl::class)->handle($request, $user, $myMember);
+        }
 
         if ($op === 'workout_preferences') {
             $text = $request->validate(['request'=>'required|string|max:240'])['request'];
@@ -839,6 +847,12 @@ class ChatGptHubController extends Controller
             return response()->json(['error' => 'Picture not found.'], 404);
         }
 
+        if ($pic->user_id && \App\Models\UserAppState::where('user_id',$pic->user_id)->where('state_json->profileHidden',true)->exists()
+            && !HubItem::where('photo',$id)->exists()
+            && !DB::table('branch_settings')->where('photo',$id)->exists()
+            && CurrentUser::resolveExplicit(request())?->id !== $pic->user_id) {
+            return response()->json(['error'=>'Picture not found.'],404);
+        }
         $bytes = base64_decode($pic->data_base64, true);
         if ($bytes === false) {
             return response()->json(['error' => 'Corrupt picture data.'], 500);
@@ -846,7 +860,7 @@ class ChatGptHubController extends Controller
 
         return response($bytes, 200, [
             'Content-Type' => $pic->mime_type,
-            'Cache-Control' => 'public, max-age=604800, immutable',
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

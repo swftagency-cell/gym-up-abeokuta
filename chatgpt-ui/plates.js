@@ -60,7 +60,7 @@ function plateView(){
  ${p.rows.map(row).join('')}
  ${p.rows.length<20?btn('dishAdd',I('Plus',16)+'Add food','pill wide'):''}
  ${slotSelectHtml(p.slot)}
- <label class="opt"><input id="savePlate" type="checkbox" ${p.save?'checked':''}>Save as a usual meal on this device</label>
+ <label class="opt"><input id="savePlate" type="checkbox" ${p.save?'checked':''}>${hub.signed?'Save to my usual meals':'Save as a usual meal on this device'}</label>
  <div id="plateNickname" ${p.save?'':'hidden'}>${input('Meal name','mealTitle',p.title,'maxlength="45" placeholder="My usual lunch"')}</div>
  ${note('Estimates vary by recipe. Check the foods and amounts before logging. Photos are excluded from your log.')}
  <button type="submit" id="plateConfirm" class="primary orange wide">Confirm & log meal</button>
@@ -80,7 +80,7 @@ function dishSearch(index){
  '<label>Search foods<input id="dishQuery" type="search" placeholder="Jollof, suya, plantain…"></label><div id="dishMatches">'+plateChoices('')+'</div>'+btn('dishManual','Enter nutrition manually','pill wide'))
 }
 function dishSaved(){
- dialog('Usual meals',note('Saved privately on this device. Review portions each time.')+((state.usualMeals||[]).map((p,i)=>listItem('Utensils',p.title,p.rows.length+' foods · '+plateSum(p.rows).kcal+' kcal',circle('dishReuse:'+i,'Plus','Review '+E(p.title))+circle('dishForget:'+i,'Trash2','Forget '+E(p.title)))).join('')||empty('Select “Save as a usual meal” on your next review.'))+btn('scan','Scan food','primary wide'))
+ dialog('Usual meals',note(hub.signed?'Saved to your account. Review portions each time.':'Saved privately on this device. Review portions each time.')+((state.usualMeals||[]).map((p,i)=>listItem('Utensils',p.title,p.rows.length+' foods · '+plateSum(p.rows).kcal+' kcal',circle('dishReuse:'+i,'Plus','Review '+E(p.title))+circle('dishForget:'+i,'Trash2','Forget '+E(p.title)))).join('')||empty('Select “Save as a usual meal” on your next review.'))+btn('scan','Scan food','primary wide'))
 }
 function dishPut(row){
  const i=plateDraft.index
@@ -145,10 +145,10 @@ function scannerHome(){
  dialog('Scan food',`<div class="plateStart"><div class="scanFrame still">${photo('meal')}</div>
  <div class="fields">${btn('camera',I('Camera',18)+'Camera','primary wide orange')}${btn('upload',I('ImagePlus',18)+'Upload','primary wide')}</div>
  <input hidden style="display:none" id="upload" type="file" accept="image/*">
- <label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use Gemini for this photo<small>Share this photo and optional description with Gym Up and Google. Otherwise the photo stays on this device.</small></span></label>
+ ${profileOptions().localAI?note('Local tools only · Cloud estimates are off in Settings.'):`<label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use Gemini for this photo<small>Share this photo and optional description with Gym Up and Google. Otherwise the photo stays on this device.</small></span></label>
  <label>Describe a meal<input id="scanHint" maxlength="240" placeholder="200 g jollof rice, chicken and dodo"></label>
  <small>Text estimates send this description to Gym Up and may use Gemini.</small>
- ${btn('dishText',I('Sparkle',16)+'Estimate from text','pill wide')}
+ ${btn('dishText',I('Sparkle',16)+'Estimate from text','pill wide')}`}
  <div class="fields">${btn('barcode',I('ScanBarcode',16)+'Barcode','pill wide')}${btn('dishSaved',I('Bookmark',16)+'Usual meals','pill wide')}</div>
  <div class="fields">${btn('dishBuild','Build a plate','text wide')}${btn('dishSample','Try example','text wide')}</div></div>`)
 }

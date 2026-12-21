@@ -108,6 +108,7 @@ class AccountController extends Controller
 
         $memberId = HubMember::where('user_id', $user->id)->value('id');
         $payload = Camel::keys([
+            'saved_library' => array_intersect_key(UserAppState::where('user_id',$user->id)->first()?->state_json ?? [], array_flip(['trainingWeek','usualMeals','profileHidden'])),
             'preferences' => MemberProgress::preferences(UserAppState::where('user_id', $user->id)->first()?->state_json ?? []),
             'marketplace_orders' => $memberId ? HubOrder::where('buyer', $memberId)->orWhere('seller', $memberId)->get()->map(function ($order) use ($memberId) {
                 if ($order->buyer === $memberId && $order->status !== 'Released') {
@@ -140,6 +141,7 @@ class AccountController extends Controller
 
         return response(json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 200, [
             'Content-Type' => 'application/json',
+            'Cache-Control' => 'private, no-store',
             'Content-Disposition' => 'attachment; filename="gym-up-personal-export.json"',
         ]);
     }

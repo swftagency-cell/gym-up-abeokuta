@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Cookie;
 
 class CurrentUser
@@ -33,6 +35,19 @@ class CurrentUser
                 return null;
             }
 
+            // A signed cookie is accepted only while its own device entry is active.
+            $sid = $payload['device'] ?? hash('sha256', $raw);
+            if (!isset($payload['device'])) {
+                // Previous releases had no device identifier. Keep a revocation
+                // tombstone until the old cookie expires so it cannot re-enrol.
+                self::track($member, $sid, $payload['expires'], $request);
+            }
+            $session = DB::table('sessions')->where('id', $sid)->where('user_id', $member->id)->first();
+            if (!$session || $session->payload !== 'gymup:'.$payload['expires']) return null;
+            if ($session->last_activity < time()-300) {
+                DB::table('sessions')->where('id', $sid)->update(['last_activity'=>time()]);
+            }
+            $request->attributes->set('gymDevice', $sid);
             return $member;
         }
 
@@ -52,7 +67,10 @@ class CurrentUser
     public static function makeCookie(User $user, bool $remember = false): Cookie
     {
         $expires = $remember ? now()->addDays((int) config('gymup.session_days', 14)) : now()->addHours(12);
+        $sid = (string) Str::uuid();
+        self::track($user, $sid, $expires->timestamp, request());
         $token = SessionToken::sign([
+            'device' => $sid,
             'userId' => $user->id,
             'version' => (int) $user->session_version,
             'expires' => $expires->timestamp,
@@ -71,6 +89,39 @@ class CurrentUser
             raw: false,
             sameSite: Cookie::SAMESITE_LAX,
         );
+    }
+
+    private static function track(User $user, string $sid, int $expires, Request $request): void
+    {
+        $agent = (string) $request->userAgent();
+        $platform = match (true) {
+            str_contains($agent, 'iPhone') => 'iPhone',
+            str_contains($agent, 'iPad') => 'iPad',
+            str_contains($agent, 'Android') => 'Android',
+            str_contains($agent, 'Macintosh') => 'Mac',
+            str_contains($agent, 'Windows') => 'Windows',
+            default => 'Device',
+        };
+        $browser = match (true) {
+            str_contains($agent, 'Edg') => 'Edge',
+            str_contains($agent, 'Firefox') || str_contains($agent, 'FxiOS') => 'Firefox',
+            str_contains($agent, 'Chrome') || str_contains($agent, 'CriOS') => 'Chrome',
+            str_contains($agent, 'Safari') => 'Safari',
+            default => 'Browser',
+        };
+        DB::table('sessions')->insertOrIgnore(['id'=>$sid,'user_id'=>$user->id,
+            'user_agent'=>$browser.' · '.$platform, 'payload'=>'gymup:'.$expires, 'last_activity'=>time()]);
+    }
+
+    public static function revoke(User $user, string $sid): void
+    {
+        DB::table('sessions')->where('user_id',$user->id)->where('id',$sid)
+            ->where('payload','like','gymup:%')->update(['payload'=>'revoked']);
+    }
+
+    public static function forgetDevices(User $user): void
+    {
+        DB::table('sessions')->where('user_id',$user->id)->delete();
     }
 
     public static function expireCookie(): Cookie
