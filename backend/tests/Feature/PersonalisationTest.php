@@ -74,4 +74,19 @@ class PersonalisationTest extends TestCase
         $this->postJson('/api/update',['op'=>'workout_preferences','request'=>'home workout'])
             ->assertOk()->assertJsonPath('preferences',[]);
     }
+
+    public function test_studio_auth_keys_also_support_the_aq_prefix(): void
+    {
+        config(['gymup.gemini_api_key'=>'AQ.test-studio']);
+        Http::fake([
+            'aiplatform.googleapis.com/*'=>Http::response([],403),
+            'generativelanguage.googleapis.com/*'=>Http::response([
+                'candidates'=>[['content'=>['parts'=>[['text'=>'{"minutes":25}']]]]],
+            ]),
+        ]);
+        $assistant = app(\App\Services\TrainingAssistant::class);
+        $this->assertSame(['minutes'=>25], $assistant->interpret('25 minutes'));
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($r) => $r->hasHeader('x-goog-api-key','AQ.test-studio') && !str_contains($r->url(),'key='));
+    }
 }
