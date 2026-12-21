@@ -27,13 +27,20 @@ final class MemberProgress
         return Validator::make($input, self::FIELDS)->validated();
     }
 
+    public static function retained(array $data): array
+    {
+        return self::preferences($data) + array_intersect_key($data, array_flip([
+            'trainingWeek','usualMeals','libraryVersions','profileHidden','confirmation','verifiedEmail'
+        ]));
+    }
+
     public static function patch(User $user, array $input): void
     {
         $changes = self::preferences($input);
         DB::transaction(function () use ($user, $changes) {
             $member = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $row = UserAppState::firstOrNew(['user_id' => $member->id]);
-            $row->state_json = array_replace_recursive(self::preferences($row->state_json ?? []), $changes);
+            $row->state_json = array_replace_recursive(self::retained($row->state_json ?? []), $changes);
             $row->save();
             if (isset($changes['cal'])) {
                 $member->daily_calorie_goal = $changes['cal'];
@@ -52,6 +59,7 @@ final class MemberProgress
     {
         $row = UserAppState::where('user_id', $user->id)->first();
         $data = self::preferences($row?->state_json ?? []);
+        $data += array_intersect_key($row?->state_json ?? [], array_flip(['trainingWeek','usualMeals','libraryVersions']));
         $data['workouts'] = $user->workouts()->latest('performed_at')->latest('id')->get()
             ->map(fn (WorkoutSession $w) => [
                 'serverId' => $w->id, 'idem' => $w->client_idempotency_key,
