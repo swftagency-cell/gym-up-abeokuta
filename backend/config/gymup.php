@@ -6,7 +6,8 @@ return [
     'session_days' => 14,
 
     'show_demo_roster' => env('APP_ENV') === 'local' && (bool) env('GYMUP_SHOW_DEMO_ROSTER', false),
-    'recovery' => (bool) env('GYMUP_MAIL_READY', false) && !in_array(env('MAIL_MAILER','log'), ['log','array']),
+    'recovery' => (bool) env('GYMUP_MAIL_READY', false) && !in_array(env('MAIL_MAILER','log'), ['log','array'])
+        && (env('MAIL_MAILER') !== 'resend' || (filled(env('RESEND_API_KEY')) && filter_var(env('MAIL_FROM_ADDRESS'), FILTER_VALIDATE_EMAIL))),
     'demo_accounts' => [
         'femi@gymup.ng',
         'ada@gymup.ng',
