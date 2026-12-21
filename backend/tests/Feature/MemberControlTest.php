@@ -1,0 +1,141 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Models\UserAppState;
+use App\Support\CurrentUser;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class MemberControlTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function member(string $who='test'): User
+    {
+        $email=$who.'@example.test';
+        $this->postJson('/api/auth/register',compact('email')+['displayName'=>'Example','password'=>'member-password-887','isAdultConfirmed'=>true])->assertCreated();
+        return User::whereEmail($email)->firstOrFail();
+    }
+
+    private function asDevice(User $user, ?string $token=null): string
+    {
+        $cookie=$token??CurrentUser::makeCookie($user)->getValue();
+        $this->withHeaders(['Cookie'=>'gymup_session='.$cookie,'X-Gym-Profile'=>'user_'.$user->id]);
+        return $cookie;
+    }
+
+    private function control($intent,$extra=[])
+    {
+        return $this->postJson('/api/update',['op'=>'control','intent'=>$intent]+$extra);
+    }
+
+    public function test_devices_revoke_logout_and_rotate_password(): void
+    {
+        $u=$this->member();
+        $token=$this->asDevice($u);
+        $device=collect($this->control('status')->assertOk()->json('devices'))->firstWhere('current',true)['id'];
+        $current=$this->asDevice($u);
+        $this->control('revoke',compact('device'))->assertOk();
+        $this->asDevice($u,$token);
+        $this->control('status')->assertUnauthorized();
+        $this->asDevice($u,$current);
+        $this->control('password',['current'=>'incorrect','password'=>'new-password','password_confirmation'=>'new-password'])->assertStatus(422);
+        $this->control('password',['current'=>'member-password-887','password'=>'new-password','password_confirmation'=>'new-password'])->assertOk();
+        $this->assertTrue(Hash::check('new-password',$u->fresh()->password));
+        $this->control('status')->assertUnauthorized();
+        $this->asDevice($u->fresh());
+        $this->control('logoutAll')->assertOk();
+        $this->control('status')->assertUnauthorized();
+        $this->asDevice($u->fresh());
+        $this->postJson('/api/auth/logout')->assertOk();
+        $this->control('status')->assertUnauthorized();
+    }
+
+    public function test_email_requires_one_time_proof_and_current_password(): void
+    {
+        $u=$this->member();
+        $this->asDevice($u);
+        config(['gymup.recovery'=>false]);
+        $this->control('verify')->assertStatus(503);
+        config(['gymup.recovery'=>true]);
+        $code=null;
+        Mail::shouldReceive('raw')->twice()->andReturnUsing(function($text)use(&$code){preg_match('/\b\d{6}\b/',$text,$m);$code=$m[0];});
+        $this->control('verify')->assertOk();
+        $this->control('confirm',['code'=>'000000'])->assertStatus(422);
+        $this->control('confirm',compact('code'))->assertOk();
+        $this->control('status')->assertJsonPath('verified',true);
+        $this->control('confirm',compact('code'))->assertStatus(422);
+        $current='member-password-887';
+        $email='test-new@example.test';
+        $this->control('email',compact('email','current'))->assertOk();
+        $this->control('confirm',compact('code'))->assertStatus(422);
+        $this->control('confirm',compact('code','current'))->assertOk();
+        $this->assertSame($email,$u->fresh()->email);
+        $this->control('status')->assertUnauthorized();
+    }
+
+    public function test_member_library_is_private_validated_and_conflict_aware(): void
+    {
+        $u=$this->member();
+        $this->asDevice($u);
+        $field='usualMeals';
+        $value=[['title'=>'Suya','rows'=>[['name'=>'Suya','base'=>100,'portion'=>100,'label'=>'g','grams'=>true,'values'=>[200,30,1,5]]]]];
+        $revision=(string)Str::uuid();
+        $input=compact('field','value','revision');
+        $this->control('library',$input)->assertOk();
+        $this->control('library',$input)->assertOk();
+        $this->control('library',['revision'=>(string)Str::uuid()]+$input)->assertStatus(409);
+        $this->control('library',['value'=>[['image'=>'private']],'base'=>$revision,'revision'=>(string)Str::uuid()]+$input)->assertStatus(422);
+        $this->postJson('/api/update',['op'=>'preferences','changes'=>['cal'=>2200,'verifiedEmail'=>$u->email]])->assertOk();
+        $this->asDevice($u);
+        $this->getJson('/api/feed')->assertJsonPath('savedState.usualMeals.0.title','Suya');
+        $this->control('status')->assertJsonPath('verified',false);
+        $this->getJson('/api/account/export')->assertJsonPath('savedLibrary.usualMeals.0.title','Suya');
+        $this->asDevice($this->member('second'));
+        $this->getJson('/api/feed')->assertJsonMissingPath('savedState.usualMeals');
+    }
+
+    public function test_profile_privacy_and_confirmed_account_removal(): void
+    {
+        $u=$this->member();
+        $this->asDevice($u);
+        $this->postJson('/api/update',['op'=>'member','name'=>'Private Tester','role'=>'Member'])->assertOk();
+        $this->postJson('/api/update',['op'=>'post','body'=>'Member update'])->assertOk();
+        $this->control('privacy',['private'=>true])->assertOk();
+        $this->getJson('/api/feed')->assertJsonFragment(['body'=>'Member update']);
+        $other=$this->member('observer');
+        $this->asDevice($other);
+        $this->getJson('/api/feed')->assertJsonMissing(['body'=>'Member update'])->assertJsonMissing(['name'=>'Private Tester']);
+        $this->asDevice($u);
+        $this->control('privacy',['private'=>false])->assertOk();
+        $this->asDevice($other);
+        $this->getJson('/api/feed')->assertJsonFragment(['body'=>'Member update']);
+        $this->asDevice($u);
+        $this->control('delete',['current'=>'member-password-887'])->assertStatus(422);
+        $this->control('delete',['current'=>'wrong','confirmation'=>'DELETE'])->assertStatus(422);
+        $this->control('delete',['current'=>'member-password-887','confirmation'=>'DELETE'])->assertOk();
+        $this->assertDatabaseMissing('users',['id'=>$u->id]);
+        $this->assertDatabaseMissing('hub_posts',['body'=>'Member update']);
+        $this->assertDatabaseHas('users',['id'=>$other->id]);
+        $this->control('status')->assertUnauthorized();
+    }
+
+    public function test_resend_receives_codes_and_laravel_recovery_links(): void
+    {
+        $u=$this->member();
+        $this->asDevice($u);
+        config(['gymup.recovery'=>true,'mail.default'=>'resend','services.resend.key'=>'dummy-transport',
+            'mail.from.address'=>'test@example.test','app.url'=>'https://example.test']);
+        \Illuminate\Support\Facades\Http::fake(['api.resend.com/*'=>\Illuminate\Support\Facades\Http::response(['id'=>'test-id'])]);
+        $this->control('verify')->assertOk();
+        $this->postJson('/api/auth/forgot',['email'=>$u->email])->assertOk();
+        \Illuminate\Support\Facades\Http::assertSentCount(2);
+        \Illuminate\Support\Facades\Http::assertSent(fn($r)=>$r['to']===[$u->email] && str_contains($r['text']??'','verification code'));
+        \Illuminate\Support\Facades\Http::assertSent(fn($r)=>str_contains($r['html']??'','https://example.test/#Recover/'));
+    }
+}
