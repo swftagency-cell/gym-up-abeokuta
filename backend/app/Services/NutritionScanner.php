@@ -46,6 +46,7 @@ class NutritionScanner
             if (!$term) continue;
             $grams = preg_match('/\b(\d{1,4})\s*(?:g|grams?)\b/i',$term,$mass) ? (int)$mass[1] : null;
             $term = preg_replace('/\b\d+\s*(?:g|grams?)\b/i','',$term);
+            $term = preg_replace('/\b(plantain|egg|banana|apple|orange|drumstick|wrap|slice)s\b/', '$1', $term);
             $words = array_values(array_diff(preg_split('/[^a-z]+/',$term,-1,PREG_SPLIT_NO_EMPTY),self::GENERIC_WORDS));
             $best = null;
             $score = 0;
@@ -186,89 +187,41 @@ class NutritionScanner
             ],
         ];
 
-        foreach (array_slice($this->buildCandidateUrls($apiKey, $model),0,2) as $url) {
-            $safeEndpoint = (string) strtok($url, '?');
-            try {
-                $response = Http::connectTimeout(4)->timeout(14)->acceptJson()->post($url, $payload);
-                if (! $response->successful()) {
-                    logger()->warning('Gemini endpoint returned non-2xx', [
-                        'endpoint' => $safeEndpoint,
-                        'status' => $response->status(),
-                    ]);
-                    continue;
+        $parsed = $this->extractJsonPayload(GeminiClient::generate($apiKey, $model, $payload));
+        if (is_array($parsed) && ! empty($parsed['items']) && is_array($parsed['items'])) {
+            $clean = [];
+            foreach (array_slice($parsed['items'],0,20) as $item) {
+                if (!is_array($item) || !is_string($item['name']??null) || !trim($item['name']) || !is_string($item['unitLabel']??null)) continue;
+                $q = $item['quantity']??1;
+                if (!is_numeric($q) || $q<=0 || $q>25) continue;
+                foreach (['caloriesKcal'=>5000,'proteinG'=>300,'carbsG'=>600,'fatG'=>300] as $field=>$max) {
+                    if (!is_numeric($item[$field]??null) || $item[$field]<0 || $item[$field]*$q>$max) continue 2;
                 }
-
-                $parsed = $this->extractJsonPayload($response->json());
-                if (is_array($parsed) && ! empty($parsed['items']) && is_array($parsed['items'])) {
-                    $clean = [];
-                    foreach (array_slice($parsed['items'],0,20) as $item) {
-                        if (!is_array($item) || !is_string($item['name']??null) || !trim($item['name']) || !is_string($item['unitLabel']??null)) continue;
-                        $q = $item['quantity']??1;
-                        if (!is_numeric($q) || $q<=0 || $q>25) continue;
-                        foreach (['caloriesKcal'=>5000,'proteinG'=>300,'carbsG'=>600,'fatG'=>300] as $field=>$max) {
-                            if (!is_numeric($item[$field]??null) || $item[$field]<0 || $item[$field]*$q>$max) continue 2;
-                        }
-                        $clean[]=$item;
-                    }
-                    if (!$clean) return null;
-                    $conf = in_array($parsed['confidence'] ?? '', ['HIGH', 'MEDIUM'], true)
-                        ? $parsed['confidence']
-                        : 'ESTIMATE';
-
-                    return [
-                        'mode' => 'GEMINI_LIVE',
-                        'confidence' => $conf,
-                        'disclaimer' => self::DISCLAIMER,
-                        'detectedSummary' => (string) ($parsed['detectedSummary'] ?? 'Detected meal items from your photo.'),
-                        'items' => array_map(fn ($item) => [
-                            'name' => (string) ($item['name'] ?? 'Food item'),
-                            'quantity' => (float) ($item['quantity'] ?? 1),
-                            'grams' => is_numeric($item['grams']??null) && $item['grams']>0 && $item['grams']<=5000 ? round($item['grams']) : null,
-                            'unitLabel' => (string) ($item['unitLabel'] ?? '1 serving'),
-                            'caloriesKcal' => max(0, (int) round((float) ($item['caloriesKcal'] ?? 0))),
-                            'proteinG' => max(0.0, round((float) ($item['proteinG'] ?? 0), 1)),
-                            'carbsG' => max(0.0, round((float) ($item['carbsG'] ?? 0), 1)),
-                            'fatG' => max(0.0, round((float) ($item['fatG'] ?? 0), 1)),
-                        ], $clean),
-                    ];
-                }
-            } catch (Throwable $e) {
-                logger()->warning('Gemini endpoint request exception', [
-                    'endpoint' => $safeEndpoint,
-                    'type' => get_class($e),
-                ]);
+                $clean[]=$item;
             }
-        }
+            if (!$clean) return null;
+            $conf = in_array($parsed['confidence'] ?? '', ['HIGH', 'MEDIUM'], true)
+                ? $parsed['confidence']
+                : 'ESTIMATE';
 
+            return [
+                'mode' => 'GEMINI_LIVE',
+                'confidence' => $conf,
+                'disclaimer' => self::DISCLAIMER,
+                'detectedSummary' => (string) ($parsed['detectedSummary'] ?? 'Detected meal items from your photo.'),
+                'items' => array_map(fn ($item) => [
+                    'name' => (string) ($item['name'] ?? 'Food item'),
+                    'quantity' => (float) ($item['quantity'] ?? 1),
+                    'grams' => is_numeric($item['grams']??null) && $item['grams']>0 && $item['grams']<=5000 ? round($item['grams']) : null,
+                    'unitLabel' => (string) ($item['unitLabel'] ?? '1 serving'),
+                    'caloriesKcal' => max(0, (int) round((float) ($item['caloriesKcal'] ?? 0))),
+                    'proteinG' => max(0.0, round((float) ($item['proteinG'] ?? 0), 1)),
+                    'carbsG' => max(0.0, round((float) ($item['carbsG'] ?? 0), 1)),
+                    'fatG' => max(0.0, round((float) ($item['fatG'] ?? 0), 1)),
+                ], $clean),
+            ];
+        }
         return null;
-    }
-
-    /**
-     * Supports both Vertex AI Express Mode keys ("AQ.*") on aiplatform.googleapis.com
-     * and Google AI Studio keys ("AIza*") on generativelanguage.googleapis.com.
-     *
-     * @return list<string>
-     */
-    private function buildCandidateUrls(string $apiKey, string $model): array
-    {
-        $encodedKey = urlencode($apiKey);
-        $models = array_values(array_unique([$model, 'gemini-2.0-flash']));
-        $urls = [];
-
-        if (str_starts_with($apiKey, 'AQ.')) {
-            foreach ($models as $m) {
-                $urls[] = "https://aiplatform.googleapis.com/v1/publishers/google/models/{$m}:generateContent?key={$encodedKey}";
-            }
-            $urls[] = "https://aiplatform.googleapis.com/v1beta1/publishers/google/models/{$model}:generateContent?key={$encodedKey}";
-            $urls[] = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$encodedKey}";
-        } else {
-            foreach ($models as $m) {
-                $urls[] = "https://generativelanguage.googleapis.com/v1beta/models/{$m}:generateContent?key={$encodedKey}";
-            }
-            $urls[] = "https://aiplatform.googleapis.com/v1/publishers/google/models/{$model}:generateContent?key={$encodedKey}";
-        }
-
-        return array_values(array_unique($urls));
     }
 
     private function extractJsonPayload(?array $body): ?array
