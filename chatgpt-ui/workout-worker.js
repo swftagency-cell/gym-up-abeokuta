@@ -1,0 +1,37 @@
+// Only cache the public shell and user-selected public exercise demos.
+// Never cache API responses, account state, signed photos or checkout pages.
+const shell='gymup-shell-6.1',videos='gymup-motion-v1'
+const files=['/','/mark.svg','/anton.woff2','/manrope.woff2',
+ ...'style hub personal finish bridge explore studio community appearance programmes branches personalise account'.split(' ').map(n=>'/'+n+'.css'),
+ ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates planner account offline finish'.split(' ').map(n=>'/'+n+'.js')]
+self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ for(const k of await caches.keys())if(k.startsWith('gymup-shell-')&&k!==shell)await caches.delete(k)
+ await self.clients.claim()
+})()))
+async function getFilm(request){
+ const saved=await (await caches.open(videos)).match(request.url)
+ if(!saved)return fetch(request)
+ const range=request.headers.get('Range')
+ if(!range)return saved
+ const m=/^bytes=(\d+)-(\d*)$/.exec(range)
+ if(!m)return fetch(request)
+ const bytes=await saved.arrayBuffer(),start=+m[1],end=m[2]?Math.min(+m[2],bytes.byteLength-1):bytes.byteLength-1
+ if(start>end)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+bytes.byteLength}})
+ return new Response(bytes.slice(start,end+1),{status:206,headers:{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':String(end-start+1),'Content-Range':`bytes ${start}-${end}/${bytes.byteLength}`}})
+}
+self.addEventListener('fetch',event=>{
+ const r=event.request,url=new URL(r.url)
+ if(r.method!=='GET'||url.origin!==self.location.origin||url.search)return
+ const path=url.pathname
+ if(/^\/demos\/[\w-]+\.mp4$/.test(path))return event.respondWith(getFilm(r))
+ if(!files.includes(path)&&!/^\/(images\/[\w-]+\.webp|demos\/[\w-]+\.jpg)$/.test(path))return
+ event.respondWith((async()=>{
+  const cache=await caches.open(shell)
+  try{
+   const response=await fetch(r)
+   if(response.ok&&!response.redirected)await cache.put(r,response.clone()).catch(()=>{})
+   return response
+  }catch{return (await cache.match(r))||Response.error()}
+ })())
+})

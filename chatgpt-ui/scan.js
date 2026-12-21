@@ -157,6 +157,7 @@ async function lookupBarcode(code){
 }
 
 async function analyzeHintOnly(hint){
+ if(profileOptions().localAI)return scannerHome()
  if(!hint)return toast('Enter the foods in your meal first')
  dialog('Estimating meal',inlineLoader()+note('Checking the foods and portions…')+btn('dishBuild','Build a plate instead','pill'))
  const waiting=$('#modalTitle')
@@ -166,7 +167,7 @@ async function analyzeHintOnly(hint){
  plateStart(rows,rows.length?(ai.mode==='GEMINI_LIVE'?'Gemini · Text estimate':'Catalogue estimate'):'No reliable match','LOCAL_LIBRARY','',rows.length?ai.unmatched:[hint])
 }
 function captureChoices(){
- cloudPhoto=!!$('#cloudPhoto')?.checked
+ cloudPhoto=!profileOptions().localAI&&!!$('#cloudPhoto')?.checked
  plateHint=$('#scanHint')?.value?.trim()||''
 }
 async function startCamera(){

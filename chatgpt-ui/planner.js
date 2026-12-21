@@ -80,15 +80,22 @@ function plannerTile(){
  (w?d?pretty(d.date)+' · '+E(d.title)+' · '+d.mins+' min':'Week complete':'Built around your time, goals and equipment')+'</small></span>'+I('ChevronRight'),'weekBanner')
 }
 function planToday(){
- const w=state.trainingWeek
- if(!w||state.session)return ''
- const i=w.days.findIndex(d=>d.date===key()&&!d.completed)
- return i<0?'':listItem('Dumbbell',w.days[i].title,'My week · '+w.days[i].mins+' min',btn('weekPlanDay:'+i,'View','pill'))
+ const w=state.trainingWeek,active=state.session
+ if(active?.programmeId)return ''
+ if(!active&&!w)return ''
+ const days=w?.days||[],next=w&&nextWeekSession(w)
+ const done=days.filter(d=>d.completed).length,total=days.length
+ const title=active?sessionTitle(active):next?next.title:'Week complete'
+ const label=active?'Workout in progress':next?next.date===key()?'Today’s plan':next.date<key()?'Earlier this week':'Up next':'My week'
+ const subtitle=active?'Resume from your last set':next?pretty(next.date)+' · '+next.mins+' min · '+done+'/'+total+' done':done+' sessions logged'
+ const percent=total?Math.round(done/total*100):0
+ return btn(active?'resumeSession':next?'weekPlanDay:'+days.indexOf(next):'weekPlanView',
+ '<span class="dayDial" style="--done:'+percent+'%">'+I(active?'Play':next?'CalendarDays':'Check',19)+'</span><span><small>'+label+'</small><b>'+E(title)+'</b><small>'+E(subtitle)+'</small></span>'+I('ChevronRight',17),'dayFocus')
 }
 function editWeek(s=weekDefaults(),status='',request=''){
  dialog('Plan my week',`<form id="weekSettings">
  <div class="weekAssist"><label>Describe your schedule<input id="weekAsk" value="${E(request)}" maxlength="240" placeholder="Mon, Wed, Fri · 25 min · dumbbells"></label>
- <small>${hub.signed?'Only this description goes to Gym Up and may be shared with Gemini. Leave out personal details.':'Try days, minutes and equipment. Guest suggestions run on this device.'}</small>
+ <small>${hub.signed&&!profileOptions().localAI?'Only this description goes to Gym Up and may be shared with Gemini. Leave out personal details.':'Try days, minutes and equipment. Suggestions run on this device.'}</small>
  ${btn('weekPlanAsk',I('Sparkle',16)+'Suggest settings','pill wide')}${status?'<p role="status">'+E(status)+'</p>':''}</div>
  ${choose('focus','Goal',focuses.map(x=>x[0]),s.focus)}
  ${choose('level','Experience',levels.map(x=>x[0]),s.level)}
@@ -124,7 +131,7 @@ async function weekSuggest(){
  if(!request)return field.focus()
  const old=weekValues()
  let patch
- if(hub.signed){
+ if(hub.signed&&!profileOptions().localAI){
   const response=await gymFetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1','Accept':'application/json','X-Gym-Profile':scope},body:JSON.stringify({op:'workout_preferences',request})}).catch(()=>null)
   if(response?.ok)patch=(await response.json()).preferences
  }
@@ -152,7 +159,7 @@ function showWeek(preview=false){
  }).join('')}</div>
  ${list.map(d=>btn('weekPlanDay:'+d.i,'<span><b>'+E(d.title)+'</b><small>'+pretty(d.date)+' · '+d.mins+' min · '+d.moves.length+' exercises'+(d.completed?' · Done':'')+'</small></span>'+I(d.completed?'Check':'ChevronRight',18),'dishOption')).join('')}
  ${note('Last 7 days · '+r.length+' sessions · '+r.reduce((sum,x)=>sum+Number(x.mins),0)+' min logged')}
- ${preview?note('Saved on this device.'+(state.trainingWeek?' This replaces your schedule. Logged workouts stay in your history.':''))+btn('weekPlanSave','Use this plan','primary wide orange'):''}
+ ${preview?note((hub.signed?'Saved to your account.':'Saved on this device.')+(state.trainingWeek?' This replaces your schedule. Logged workouts stay in your history.':''))+btn('weekPlanSave','Use this plan','primary wide orange'):''}
  ${btn('weekPlanEdit',preview?'Adjust settings':'Plan another week','pill wide')}</div>`)
 }
 function weekDetail(i){

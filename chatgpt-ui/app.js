@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('acct'))return accountAction(a,arg)
  if(a.startsWith('dish'))return dishAction(a,arg)
  if(a.startsWith('weekPlan'))return plannerAction(a,arg)
  if(a.startsWith('br'))return branchAction(a,arg)
@@ -213,6 +214,7 @@ document.addEventListener('submit',e=>{
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
  if(form.classList.contains('clubForm'))return clubSubmit(form,f)
  if(form.id==='weekSettings')return previewWeek()
+ if(form.id==='accountFields')return task(()=>accountSubmit(form.dataset.intent,f))
  if(form.id==='plateReview')return plateLog(f)
  if(form.id==='dishForm')return dishPut({name:f.name.trim(),label:'1 serving',portion:1,base:1,grams:false,values:plateKeys.map((_,i)=>Number(f['n'+i]))})
  switch(form.id){
