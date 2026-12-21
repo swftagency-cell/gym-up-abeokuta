@@ -49,13 +49,13 @@ const logButton=()=>btn('log',I('Plus',19)+'Log workout','primary','Log workout'
 function home(){
  const hour=date().getHours()
  return head(I('CalendarDays',16)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),`Good ${hour<12?'morning':hour<17?'afternoon':'evening'}, ${E(privateName().split(' ')[0])}`,(streak()?btn('streak',I('Flame',23,true)+streak()+'-day streak','streak'):'')+logButton())+
- pgToday()+widgetPanel()
+ planToday()+pgToday()+widgetPanel()
 }
 function hero(){
  let [a,b,pic,min,level,moves]=plans[slide]
  const solo=state.session?.plan===slide&&state.session.solo
  if(solo){a=escapeHTML(solo);b='';moves=[solo];pic=plans[slide][2]}
- return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} ${allProgrammes().some(inProgress)?'Other workouts':"Today's workout"}</div><h2>${a}<br>${b}</h2>
+ return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} ${(state.trainingWeek||allProgrammes().some(inProgress))?'Other workouts':"Today's workout"}</div><h2>${a}<br>${b}</h2>
  <div class="meta"><span>${I('Clock3',17)}${solo?'In progress':min+' min'}</span><span>${I('Dumbbell',18)}${moves.length} exercise${solo?'':'s'}</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
  <div class="row">${btn(state.session?.plan===slide?'resumeSession':'start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
  <div class="carousel">${plans.map((p,i)=>btn('slide:'+i,'',i===slide?'current':'','Show '+p[0]+' '+p[1])).join('')}</div>
@@ -71,7 +71,7 @@ function nutrition(){
  <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="73" fill="none" stroke="#efefed" stroke-width="11"/><circle cx="80" cy="80" r="73" fill="none" stroke="var(--orange)" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct*100} 100" transform="rotate(-90 80 80)" class="progress"/><circle cx="80" cy="80" r="62" fill="none" stroke="#ccc" stroke-width="3" pathLength="240" stroke-dasharray=".65 3.35"/></svg>
  <div>${I('Flame',23,true)}<strong>${number(k)}</strong><small>/ ${number(state.cal)} kcal</small></div></button>
  <div class="macros">${[['Protein','p',prefs().p,'var(--orange)'],['Carbs','c',prefs().c,'#edae31'],['Fat','f',prefs().f,'#5b9b88']].map(([name,id,goal,col])=>{const v=Math.round(sum(meals,id));return `<div><div class="between"><b>${name}</b><small><b>${v}</b> / ${goal}g</small></div>${bar(100*v/Math.max(1,goal),col)}</div>`}).join('')}</div></div>
- ${btn('scan',`<span class="scanicon">${I('ScanLine',25)}</span><span>Scan food<small>Photo or barcode</small></span><span class="dish">${photo('meal')}</span>`,'scanTile')}</div>`
+ ${btn('scan',`<span class="scanicon">${I('ScanLine',25)}</span><span>Scan food<small>Photo, text or barcode</small></span><span class="dish">${photo('meal')}</span>`,'scanTile')}</div>`
 }
 function activity(){
  let days=Array.from({length:7},(_,i)=>i-6-week*7), mins=days.map(d=>sum(state.workouts.filter(w=>w.day===key(d)),'mins')), total=mins.reduce((a,b)=>a+b,0),count=state.workouts.filter(w=>days.some(d=>key(d)===w.day)).length
@@ -107,7 +107,7 @@ function mealRowHtml(m,i,includeDate=false){
 }
 function nutritionPage(){
  return head('Nutrition','Food',btn('barcode',I('ScanBarcode',18)+'Barcode','pill')+btn('food',I('Plus')+'Add food','primary','Add food'))+
- `<section class="two"><div>${nutrition()}<div class="card"><h2>Daily goals</h2>${listItem('Target',number(state.cal)+' kcal','Edit calorie and workout goals',circle('profile','Pencil','Edit daily goals'))}${note('Targets can be edited in your dashboard. Food energy and nutrients are estimates and vary by recipe and serving size.')}</div></div>
+ `<section class="two"><div>${nutrition()}<div class="card mealShortcuts">${btn('dishSaved',I('Bookmark',17)+'Usual meals','pill')}${btn('dishBuild',I('Plus',17)+'Build a plate','pill')}</div><div class="card"><h2>Daily goals</h2>${listItem('Target',number(state.cal)+' kcal','Edit calorie and workout goals',circle('profile','Pencil','Edit daily goals'))}${note('Targets can be edited in your dashboard. Food energy and nutrients are estimates and vary by recipe and serving size.')}</div></div>
  <div class="card"><div class="between"><h2>Today’s meals</h2><small>${todayMeals().length} logged</small></div>${state.meals.map((m,i)=>m.day===key()?mealRowHtml(m,i,false):'').join('')||empty('Scan a meal, scan a barcode, or add food to get started.')}
  <div class="fields" style="margin-top:12px">${btn('scan',I('ScanLine')+'Scan meal photo','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
  ${state.meals.some(m=>m.day!==key())?'<h3>Earlier meals</h3>'+state.meals.map((m,i)=>m.day!==key()?mealRowHtml(m,i,true):'').join(''):''}</div></section>`
@@ -124,6 +124,8 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('dish'))return dishAction(a,arg)
+ if(a.startsWith('weekPlan'))return plannerAction(a,arg)
  if(a.startsWith('br'))return branchAction(a,arg)
  if(a.startsWith('bell'))return inboxAction(a,arg)
  if(a.startsWith('pg'))return programmeAction(a,arg)
@@ -151,6 +153,9 @@ function action(a,arg){
  case 'erase':{
   const isWork=arg.startsWith('deletework'),idx=parseInt(arg.slice(10)),list=isWork?state.workouts:state.meals
   const removed=list.splice(idx,1)[0]
+  if(isWork&&removed)for(const [index,d] of (state.trainingWeek?.days||[]).entries()){
+   if((removed.idem&&d.completed===removed.idem)||(removed.weekId===state.trainingWeek.id&&removed.weekIndex===index))delete d.completed
+  }
   removeEntry(isWork?'workouts':'meals',removed)
   commit('Entry removed');break
  }
@@ -207,17 +212,22 @@ document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
  if(form.classList.contains('clubForm'))return clubSubmit(form,f)
+ if(form.id==='weekSettings')return previewWeek()
+ if(form.id==='plateReview')return plateLog(f)
+ if(form.id==='dishForm')return dishPut({name:f.name.trim(),label:'1 serving',portion:1,base:1,grams:false,values:plateKeys.map((_,i)=>Number(f['n'+i]))})
  switch(form.id){
  case 'log':{
   const entry={...f,mins:+f.mins,category:f.category||'Strength'}
   if(form.dataset.finish==='true'){
    const s=state.session
    entry.setLog=finishedSets(s)
+   if(s.weekId){entry.weekId=s.weekId;entry.weekIndex=s.weekIndex}
    if(s.programmeId)Object.assign(entry,{programmeId:s.programmeId,programmeDay:s.programmeDay})
   }
   state.workouts.unshift(entry)
   if(form.dataset.finish==='true')state.session=null
   saveEntry('workouts',entry)
+  if(entry.weekId&&state.trainingWeek?.id===entry.weekId)state.trainingWeek.days[entry.weekIndex].completed=entry.idem||true
   commit('Workout saved');break
  }
  case 'visit':{

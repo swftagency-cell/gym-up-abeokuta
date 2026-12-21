@@ -16,7 +16,7 @@ const sampleBarcodes=[
  ['5010029000016','Rolled Oats']
 ]
 let cloudPhoto=false,plateHint=''
-let camera=null,modelPromise,scanId=0,lastAiPlate=null,barcodeTimer=null
+let camera=null,modelPromise,scanId=0,barcodeTimer=null
 
 function mergeBackendFoods(list){
  if(!Array.isArray(list))return
@@ -63,40 +63,9 @@ function syncMealToBackend(meal,source='LOCAL_LIBRARY'){
 }
 
 function scanAction(a,arg){
- if(a==='suggest'){
-  const el=$('#portion select[name="food"]');if(!el)return
-  el.value=arg;el.dispatchEvent(new Event('input',{bubbles:true}))
-  el.closest('form').scrollIntoView({block:'nearest'});return
- }
  if(a==='grams'){
   const gInput=$('#portion input[name="grams"]');if(!gInput)return
   gInput.value=arg;gInput.dispatchEvent(new Event('input',{bubbles:true}));return
- }
- if(a==='logplate'){
-  if(!lastAiPlate?.items?.length)return
-  const slot=$('#portion select[name="slot"]')?.value||defaultMealSlot()
-  let totalKcal=0
-  for(const item of lastAiPlate.items){
-   const m={
-    name:item.name,
-    kcal:Math.round(item.caloriesKcal*(item.quantity||1)),
-    p:Math.round(item.proteinG*(item.quantity||1)),
-    c:Math.round(item.carbsG*(item.quantity||1)),
-    f:Math.round(item.fatG*(item.quantity||1)),
-    slot,
-    day:key()
-   }
-   totalKcal+=m.kcal
-   state.meals.unshift(m)
-   syncMealToBackend(m,'AI_PHOTO')
-  }
-  lastAiPlate=null
-  commit(totalKcal+' kcal plate logged');return
- }
- if(a==='aihint'){
-  const hint=$('#scanHint')?.value?.trim()
-  if(!hint){toast('Enter dishes on your plate first, or tap Try sample bowl');return}
-  analyzeHintOnly(hint);return
  }
  if(a==='barcode'){
   openBarcodeDialog();return
@@ -107,19 +76,8 @@ function scanAction(a,arg){
  if(a==='bcode'){
   lookupBarcode(arg);return
  }
- if(a==='sample'){const img=$('.scanFrame img');if(img?.naturalWidth)analyze(img);return}
- if(a==='scan'){
-  lastAiPlate=null;cloudPhoto=false;plateHint=''
-  stopCamera()
-  dialog('Scan food',`<div class="scanFrame">${photo('meal')}</div>
-  ${note('Choose a photo or scan a barcode. Check portions before logging.')}
-  <label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use AI for this photo<small>Send a cropped photo and optional hint to Gym Up and Google Gemini. Leave off to scan on this device.</small></span></label>
-  <div class="fields">${btn('camera',I('Camera')+'Use camera','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
-  ${uploadButton()}
-  <label style="margin-top:10px">Meal description (optional)<input id="scanHint" placeholder="e.g. Amala, ewedu, grilled fish — or Jollof, chicken, dodo"></label>
-  <small>Estimating from text shares your description with Gym Up and may use Gemini.</small><div class="between">${btn('aihint',I('Sparkle',16)+'Estimate from hint','text wide')}${btn('sample','Try sample bowl','text wide')}</div>
-  ${btn('food','Browse food library','wide text')}`)
- }else if(a==='upload')$('#upload').click()
+ if(a==='scan')return scannerHome()
+ if(a==='upload')$('#upload').click()
  else if(a==='camera')startCamera()
  else if(a==='capture'){if($('video')?.videoWidth)analyze($('video'))}
  else if(a==='food'){stopCamera();dialog('Add food',foodForm('')+'<div class="between">'+btn('scan',I('ScanLine')+'Scan photo','wide text')+btn('barcode',I('ScanBarcode')+'Scan barcode','wide text')+'</div>')}
@@ -161,7 +119,7 @@ async function startBarcodeCamera(){
     const v=$('video');if(!v||scanId!==id){clearInterval(barcodeTimer);return}
     try{
      const codes=await detector.detect(v)
-     if(codes?.length&&codes[0].rawValue){
+     if(id===scanId&&codes?.length&&codes[0].rawValue){
       const raw=codes[0].rawValue
       stopCamera();box.innerHTML=''
       const inp=$('#barcodeForm input[name="code"]');if(inp)inp.value=raw
@@ -191,45 +149,22 @@ async function lookupBarcode(code){
    return
   }
   const it=data.item
-  dialog('Review scanned item',note(`Matched via ${data.source==='LOCAL_LIBRARY'?'Gym Up Nigerian Catalog':'Open Food Facts'} (${escapeHTML(it.unitLabel)}). Confirm calories and log.`)+
-   `<form id="manual" data-source="BARCODE">${slotSelectHtml()}${input('Food name','name',it.name,'required maxlength="90"')}${input('Calories in this serving','kcal',it.caloriesKcal,'required type="number" min="0" max="99999"')}<div class="fields">${input('Protein (g)','p',Math.round(it.proteinG),'type="number" min="0" max="999" step="any"')}${input('Carbs (g)','c',Math.round(it.carbsG),'type="number" min="0" max="999" step="any"')}${input('Fat (g)','f',Math.round(it.fatG),'type="number" min="0" max="999" step="any"')}</div>${submit('Confirm & log food')}</form>`+
-   btn('barcode','Scan another barcode','wide text'))
+  stopCamera()
+  plateStart([plateItem(it)],data.source==='LOCAL_LIBRARY'?'Barcode · Gym Up':'Barcode · Open Food Facts','BARCODE')
  }catch{
   if(target.isConnected&&target.dataset.lookup===lookup)target.innerHTML=note('Could not reach barcode service. Try Custom food.')
  }
 }
 
 async function analyzeHintOnly(hint){
- dialog('Estimating plate…',note('Matching "'+escapeHTML(hint)+'" against Gym Up’s food library…'))
+ if(!hint)return toast('Enter the foods in your meal first')
+ dialog('Estimating meal',inlineLoader()+note('Checking the foods and portions…')+btn('dishBuild','Build a plate instead','pill'))
  const waiting=$('#modalTitle')
- try{
-  const res=await gymFetch('/api/nutrition/scan-photo',{
-   method:'POST',
-   headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({mealHint:hint})
-  })
-  const ai=res.ok?await res.json():null
-  if(!waiting.isConnected)return
-  lastAiPlate=ai
-  if(!ai?.items?.length){dialog('No match yet',note('Try a specific dish, or search and choose a portion below.')+foodForm('')+btn('scan','Try again','wide text'));return}
-  dialog('Review AI meal estimate',renderAiPlateHtml(ai)+foodForm('')+btn('scan','Back to scanner','wide text'))
- }catch{
-  if(!waiting.isConnected)return
-  dialog('Add food',foodForm(''))
- }
+ const ai=await gymFetch('/api/nutrition/scan-photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mealHint:hint})}).then(r=>r.ok?r.json():null).catch(()=>null)
+ if(!waiting.isConnected)return
+ const rows=ai?.items?.map(plateItem)||[]
+ plateStart(rows,rows.length?(ai.mode==='GEMINI_LIVE'?'Gemini · Text estimate':'Catalogue estimate'):'No reliable match','LOCAL_LIBRARY','',rows.length?ai.unmatched:[hint])
 }
-
-function renderAiPlateHtml(ai){
- if(!ai?.items?.length)return ''
- const total=ai.items.reduce((s,x)=>s+Math.round(x.caloriesKcal*(x.quantity||1)),0)
- return `<div class="aiPlateBox">
-  <div class="plateHeader"><b>${I('Sparkle',16)} ${ai.mode==='GEMINI_LIVE'?'Gemini Vision Plate':'Nigerian Plate Estimate'}</b><span class="plateBadge">${total} kcal</span></div>
-  <div class="aiPlateRows">${ai.items.map(x=>`<div class="aiPlateRow"><span><b>${escapeHTML(x.name)}</b> <small style="color:var(--muted)">· ${escapeHTML(x.unitLabel)}</small></span><b>${Math.round(x.caloriesKcal*(x.quantity||1))} kcal</b></div>`).join('')}</div>
-  ${btn('logplate',I('Check',17)+'Confirm & log full plate ('+total+' kcal)','primary orange wide')}
-  <small style="display:block;margin-top:8px;color:var(--muted);font-size:.78rem">${escapeHTML(ai.disclaimer||'Estimates only — adjust or log single dish below.')}</small>
- </div>`
-}
-
 function captureChoices(){
  cloudPhoto=!!$('#cloudPhoto')?.checked
  plateHint=$('#scanHint')?.value?.trim()||''
@@ -259,18 +194,23 @@ async function analyze(img){
  cloudPhoto=false;plateHint=''
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=img.videoWidth||img.naturalWidth,h=img.videoHeight||img.naturalHeight,d=Math.min(w,h)
  canvas.width=canvas.height=448;ctx.drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,448,448)
- const dataUrl=canvas.toDataURL('image/jpeg',.85)
+ const full=document.createElement('canvas'),scale=Math.min(1,1024/Math.max(w,h))
+ full.width=Math.round(w*scale);full.height=Math.round(h*scale)
+ full.getContext('2d').drawImage(img,0,0,full.width,full.height)
+ const dataUrl=full.toDataURL('image/jpeg',.86)
  stopCamera();const id=scanId
  dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${inlineLoader()}${note('Looking for a match…')}${btn('food','Add manually','text wide')}</div>`)
 
- // Run PHP Backend AI Vision / Nigerian Meal Engine in parallel with on-device TF.js MobileNet
- const aiPromise=!allowCloud?Promise.resolve(null):gymFetch('/api/nutrition/scan-photo',{
+ // Share a photo only with consent. Use the local model if the service cannot match it.
+ const ai=!allowCloud?null:await gymFetch('/api/nutrition/scan-photo',{
   method:'POST',
   headers:{'Content-Type':'application/json'},
   body:JSON.stringify({imageBase64:dataUrl,mimeType:'image/jpeg',mealHint:hintVal||undefined})
  }).then(r=>r.ok?r.json():null).catch(()=>null)
 
- let match='',message='',suggestions=[]
+ if(scanId!==id||!$('#match'))return
+ if(ai?.items?.length)return plateStart(ai.items.map(plateItem),ai.mode==='GEMINI_LIVE'?'Gemini · Photo estimate':'Description only · Catalogue',ai.mode==='GEMINI_LIVE'?'AI_PHOTO':'LOCAL_LIBRARY',dataUrl,ai.unmatched)
+ let match='',suggestions=[]
  try{
   const {net,refs}=await loadNet();if(scanId!==id)return
   const [scores,vec,colors]=tf.tidy(()=>{
@@ -290,19 +230,14 @@ async function analyze(img){
   else if(best.score>.76&&best.score-local.find(x=>x.id!==best.id).score>.065)match=best.id
   else if(best.score>.59){
    suggestions=[...new Set(local.filter(x=>x.score>best.score-.14).map(x=>x.id))].slice(0,3)
-   message='Possible matches. Choose the closest dish and check the weight.'
-  }else if(foods[hit]&&scores[hit]>.38)suggestions=[String(hit)]
-  if(match)message='Possible match · '+foods[match][0]+'. Confirm the food and adjust the serving weight.'
-  else if(suggestions.length)message=message||'Unsure about this food. Confirm the suggestion or pick a different dish.'
-  else if(sorted.slice(0,4).some(x=>[923,809,659,813].includes(x))){message='This looks like a prepared meal. Confirm the plate below or log each dish.'}
-  else message='No reliable match. Choose a food below.'
- }catch{message='Choose a food below to continue.'}
 
- const ai=await aiPromise
+  }else if(foods[hit]&&scores[hit]>.38)suggestions=[String(hit)]
+ }catch{suggestions=[]}
+
  if(scanId!==id||!$('#match'))return
- lastAiPlate=(ai&&(ai.mode==='GEMINI_LIVE'||hintVal||!match))?ai:null
+ if(match)return plateStart(scanComponents(match),'On-device suggestion','LOCAL_LIBRARY',dataUrl)
  $('#modalTitle').textContent='Review scan';$('.scanFrame').classList.add('still')
- $('#match').innerHTML=(lastAiPlate?renderAiPlateHtml(lastAiPlate):'')+note(message)+'<div class="suggestions">'+suggestions.filter(x=>foods[x]).map(x=>btn('suggest:'+x,foods[x][0])).join('')+'</div>'+foodForm(match||'')+btn('scan','Scan again','wide text')
+ $('#match').innerHTML=note((allowCloud?'Gemini could not confirm this plate. ':'')+(suggestions.length?'Possible on-device matches. Check each portion.':'No confident match. Add the foods you recognise.'))+suggestions.filter(x=>foods[x]).map(x=>btn('dishLocal:'+x,E(foods[x][0]),'pill wide')).join('')+btn('dishBuild','Choose foods','primary wide orange')+btn('scan','Try again','text wide')
 }
 
 function foodOptionsHtml(selectedId,filterText=''){

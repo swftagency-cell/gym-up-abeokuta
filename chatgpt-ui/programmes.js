@@ -79,7 +79,7 @@ function pgBegin(p){
 }
 function pgSwap(s){
  const name=sessionNames(s)[s.active],m=pgMove(name)
- const options=exercises.filter(x=>x.name!==name&&pgTimed(x.name)===pgTimed(name)).sort((a,b)=>Number(b.muscle===m.muscle)-Number(a.muscle===m.muscle))
+ const options=exercises.filter(x=>x.name!==name&&(!s.weekId||weekAllowed(x,s.kit))&&pgTimed(x.name)===pgTimed(name)).sort((a,b)=>Number(b.muscle===m.muscle)-Number(a.muscle===m.muscle))
  dialog('Swap exercise',note('Choose a replacement for this session only. The set count stays the same.')+btn('fitReturn','Keep '+E(name),'pill')+options.map(x=>btn('pgReplace:'+x.id,demoThumb(x.name)+'<span><b>'+E(x.name)+'</b><small>'+E(x.muscle)+' · '+E(x.kit)+'</small></span>','movement filmRow')).join(''))
 }
 function pgStudio(){
