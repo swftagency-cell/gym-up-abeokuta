@@ -200,7 +200,12 @@ class AuthController extends Controller
             ResetPassword::createUrlUsing(
                 fn ($user, $token) => rtrim(config('app.url'), '/').'/#Recover/'.rawurlencode($token).'/'.rawurlencode($user->email)
             );
-            Password::sendResetLink(['email' => $email]);
+            try {
+                Password::sendResetLink(['email' => $email]);
+            } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface) {
+                // Keep the same response for registered and unknown addresses.
+                logger()->warning('Password reset email delivery failed.');
+            }
         }
 
         return response()->json(['ok' => true]);
@@ -212,6 +217,7 @@ class AuthController extends Controller
         $input = $request->validate(['email' => 'required|email', 'token' => 'required|string', 'password' => 'required|string|min:10|max:72|confirmed']);
         $result = Password::reset($input, function (User $user, $password) {
             $user->password = $password;
+            CurrentUser::forgetDevices($user);
             $user->session_version++;
             $user->save();
         });
@@ -221,8 +227,11 @@ class AuthController extends Controller
             : response()->json(['error' => 'This link is invalid or expired. Request a new link.'], 422);
     }
 
-    public function logout(): JsonResponse
+    public function logout(Request $request): JsonResponse
     {
+        if ($user = CurrentUser::resolveExplicit($request)) {
+            CurrentUser::revoke($user, $request->attributes->get('gymDevice'));
+        }
         return response()
             ->json(['ok' => true])
             ->withCookie(CurrentUser::expireCookie());
