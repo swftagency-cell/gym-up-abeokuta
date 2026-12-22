@@ -9,7 +9,7 @@ const labelCount=(n,label)=>number(n)+' '+label+(n===1?'':'s')
 const publicRole=m=>[m.role,m.specialty].filter(Boolean).join(' · ')
 const publicShop=id=>items().filter(x=>x.owner===id&&x.status==='Listed'&&!hidden(x.id))
 const visiblePosts=()=>posts().filter(x=>!hidden(x.id)&&!linked('mute',x.owner))
-const peopleRank=m=>(isCreator(m)?10:0)+(m.specialty?2:0)+(m.photo||m.pic?1:0)+(m.bio?1:0)
+const peopleRank=m=>interestScore(m.specialty)+(isCreator(m)?10:0)+(m.specialty?2:0)+(m.photo||m.pic?1:0)+(m.bio?1:0)
 const suggestedPeople=()=>members().filter(m=>!own(m.id)&&!linked('mute',m.id)&&!linked('follow',m.id)).sort((a,b)=>peopleRank(b)-peopleRank(a))
 function profileCounts(m){
  const totals=[[m.followers||0,'Followers'],[m.following||0,'Following']]
@@ -50,20 +50,23 @@ document.addEventListener('change',({target:t})=>{
  if(t.id==='shareActivity')updateSharePreview()
 })
 function community(){
- const selected=visiblePosts().filter(x=>feed==='Following'?linked('follow',x.owner):feed==='Progress'?x.progress:true)
+ const selected=discoverPosts()
  const people=suggestedPeople().slice(0,4),me=hub.me&&member(hub.me)
- const emptyFeed=feed==='Following'?['Find your people','Follow athletes and coaches to see their updates here.','socialPeople:Everyone','Explore people']:
-  feed==='Progress'?['Small wins count','Share a workout or a week of training.','socialWeek','Share progress']:
+ const emptyFeed=feed==='Progress'?['Share a milestone','Add a workout or weekly summary to a post.','socialWeek','Share progress']:
+  feed==='Following'?['Find your people','Follow athletes and coaches to see their updates here.','socialPeople:Everyone','Explore people']:
+  feed==='Saved'?['Keep the good ones','Tap the bookmark on a post to save it here. Only you can see this list.','xfeed:For you','Explore posts']:
   ['Start the conversation','Tell the community what you’re training for.','xpost','Create a post']
  return head('Discover','Community',refresh()+btn('xpost',I('Plus',18)+'New post','primary tool','New post'))+exploreBar()+warning()+
  `<section class="socialGrid">
  <div class="socialMain">
- <div class="card shareBar"><div class="row">${btn(me?'xperson:'+me.id:'xmember',me?avatar(me.id):I('CircleUserRound',31),'myFace','My community profile')+btn('xpost','What did you train today?','composeBtn')}</div>
- <div class="row">${btn('xpost',I('ImagePlus',17)+'Post a photo','text')}${btn('socialWeek',I('TrendingUp',17)+'Share progress','text')}</div></div>
- <div class="feedNav">${['For you','Following','Progress'].map(v=>btn('xfeed:'+v,v==='For you'?'Latest':v==='Progress'?'Milestones':v,v===feed?'current':'',v==='Following'?'Following feed':'')).join('')}</div>
+ <div class="discoverTools">${btn(me?'xperson:'+me.id:'xmember',me?avatar(me.id):I('CircleUserRound',29),'myFace','My community profile')}
+ ${btn('levelPick',I('SlidersHorizontal',16)+E(prefs().experience),'pickTraining','Training experience')}
+ ${btn('socialWeek',I('TrendingUp',17)+'Share progress','text')}</div>
+ <div class="feedNav">${['For you','Following','Latest','Saved'].map(v=>btn('xfeed:'+v,v,v===feed?'current':'',v+' feed').replace('type="button"','type="button" aria-pressed="'+(v===feed)+'"')).join('')}${btn('levelProgress',I('Trophy',17),feed==='Progress'?'current':'','Milestones feed')}</div>
+ ${feed==='Progress'?'<div class="between"><b>Milestones</b>'+btn('levelProgress','Clear','text')+'</div>':''}
  ${selected.map(postCard).join('')||`<div class="welcomeFeed">${photo('squad')}<div><h2>${emptyFeed[0]}</h2><p>${emptyFeed[1]}</p>${btn(emptyFeed[2],emptyFeed[3],'primary orange')}</div></div>`}
  </div><aside>
- <div class="card sideProfile">${me?person(me,publicRole(me),circle('xmember','Pencil','Edit profile'))+profileCounts(me):'<h2>Community profile</h2>'+note('Choose a public name and interests to follow people and post updates.')+btn('xmember','Set up profile','primary wide')}
+ <div class="card sideProfile">${me?person(me.id,publicRole(me),circle('xmember','Pencil','Edit profile'))+profileCounts(me):'<h2>Community profile</h2>'+note('Choose a public name and interests to follow people and post updates.')+btn('xmember','Set up profile','primary wide')}
  </div>
  <div class="card"><div class="between"><h2>People to meet</h2>${btn('socialPeople:Everyone','View all','text')}</div>
  ${people.map(m=>person(m.id,publicRole(m),follow(m.id))).join('')||note('Discover creators and find your next training partner.')}
@@ -73,7 +76,7 @@ function community(){
 function personPage(id){
  const m=member(id),shop=publicShop(id),mine=own(id),muted=linked('mute',id)
  const recent=visiblePosts().filter(x=>x.owner===id)
- dialog('Profile',`<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2><small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
+ dialog('Profile',`<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}
  ${shop.length&&!muted?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${E(x.category)}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}
@@ -101,7 +104,7 @@ function sharedData(value){
 }
 function updateSharePreview(){
  const value=$('#shareActivity').value,summary=sharedData(value)
- $('#sharePreview').innerHTML=progressCard(summary)+(summary?note('This card will be public. Your set details, measurements and private notes stay private.'):'')
+ $('#sharePreview').innerHTML=progressCard(summary)+(summary?note('Your set details, measurements and private notes stay private.'):'')
  $('#xpost').preview=summary
 }
 function newPost(workout){
@@ -113,6 +116,8 @@ function newPost(workout){
  if(workout&&!selected)return dialog('Share progress',note(ready.length||state.workouts.length?'Wait for your workout to sync, then try again.':'Log a workout to create a progress card.')+btn('nav:Workouts','Open training','primary wide'))
  dialog('Share an update',`<form id="xpost">${area(hub.profileHidden?'Private post':'Public post','body','',1000,1,'What happened in training today?')}
  ${ready.length?`<label>Progress card<select id="shareActivity"><option value="">No card</option>${week?'<option value="week">Last 7 days</option>':''}${ready.map(w=>'<option value="'+E(w.serverId)+'">'+E(w.title)+' · '+pretty(w.day)+' · '+w.mins+' min</option>').join('')}</select></label><div id="sharePreview"></div>`:''}
+ ${choose('audience','Suggested for',['Everyone',...levels.map(x=>x[0])],'Everyone')}
+ ${note('This tag helps people find your post. It doesn’t restrict who can see it.')}
  ${imageInput()}${active.length?`<label>Feature a listing<select name="listing"><option value="">None</option>${active.map(x=>`<option value="${x.id}">${E(x.title)}</option>`).join('')}</select></label>`:''}
  ${note(hub.profileHidden?'Only you can see this post until you make your community profile public.':'Anyone can see this post, including the photo and any card you attach.') }${submit('Publish post')}</form>`)
  if(ready.length){$('#shareActivity').value=selected||'';updateSharePreview()}

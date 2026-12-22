@@ -1,0 +1,73 @@
+.discoverTools,.postTools,.pickTraining,.rankLink,.rankPanel,.sendRemark,.remark,.tierList li,.rankStamp{display:flex;align-items:center}
+.discoverTools{gap:10px}
+.discoverTools .myFace,.discoverTools .avatar{width:36px;height:36px;padding:0;border-radius:50%}
+.discoverTools .text{margin-left:auto;font-size:.84rem;padding:0}
+.pickTraining{gap:7px;color:var(--tone);font-size:.84rem;min-height:40px}
+.socialMain .feedNav{gap:clamp(15px,4vw,42px)}
+.socialMain .feedNav button{min-height:44px}
+.streamPost.story{padding:0 0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.streamPost .person{flex:1}
+.streamPost .identity{margin:3px 0 14px}
+.streamPost .identity .pill{background:none;color:var(--burnt);border:none}
+.streamPost .round{background:none;width:36px}
+.streamPost .storyPhoto{display:block;aspect-ratio:auto;max-height:68vh;object-fit:contain;background:var(--raised);border-radius:20px}
+.streamPost p{line-height:1.55;margin:12px 0 3px;letter-spacing:-.01em}
+.postTools{gap:20px}
+.postTools button,.remark button{display:inline-flex;gap:6px;align-items:center;font-weight:650;font-size:.88rem;min-width:36px;min-height:42px}
+.postTools button:last-child{margin-left:auto;justify-content:flex-end}
+.liked,.postTools .booked{color:var(--burnt)}
+.rankStamp{display:inline-flex;vertical-align:middle;font-size:11px;gap:2px;line-height:1;font-weight:820;letter-spacing:0;border-radius:7px;color:var(--burnt);background:var(--wash);padding:4px 5px}
+.rankStamp svg{width:1.35em;height:1em;fill:var(--orange)}
+b>.rankStamp{margin-left:6px;transform:translateY(-1px)}
+.rankLink{gap:8px;margin:0 auto 5px;font-size:.86rem;min-height:36px}
+.rankPanel{gap:14px;text-align:left;width:100%;padding:14px 0;justify-content:flex-start}
+.rankPanel>span:nth-child(2){flex:1}
+.rankPanel small{display:block;margin-top:4px;color:var(--tone)}
+.rankPanel .rankStamp{padding:12px 9px;font-size:16px;border-radius:13px}
+.rankHero{text-align:center;padding:10px 0}
+.rankHero .rankStamp{font-size:38px;border-radius:20px;padding:15px 20px;gap:9px}
+.rankHero h2{font-size:1.75rem;letter-spacing:-.045em;margin:12px 0 4px}
+.rankHero progress{display:block;accent-color:var(--orange);width:60%;height:8px;margin:10px auto 0}
+.tierList{padding:0;margin:14px 0}
+.tierList li{padding:7px 10px;gap:12px;font-size:.88rem;font-weight:620;border-radius:10px}
+.tierList small{margin-left:auto;color:var(--tone)}
+.tierList .tierCurrent{color:var(--ink);background:var(--raised)}
+.tierList .tierCurrent~li .rankStamp{filter:grayscale(1)}
+dialog.sheet[open]:has(.discussion){display:flex;flex-direction:column;overflow:hidden;width:min(540px,96vw);height:min(680px,79dvh);padding:18px 21px max(env(safe-area-inset-bottom),12px)}
+dialog.sheet:has(.discussion) .dialogHead{touch-action:none;flex-shrink:0;margin-bottom:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.discussion,.remarks{flex:1;min-height:0}
+.discussion{display:flex;flex-direction:column}
+.remarks{overflow-y:auto;overscroll-behavior:contain;padding-top:14px}
+.firstRemark{color:var(--tone);font-size:.9rem;text-align:center;margin:14vh auto 0}
+.firstRemark h3{color:var(--ink);margin:12px 0 4px}
+.remark{align-items:flex-start;gap:11px;margin:4px 0 10px;text-align:left;font-size:.9rem}
+.remark .avatar,.sendRemark .avatar{width:34px;height:34px;flex:none;font-size:.9rem}
+.remark>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.remark p{margin:4px 0 0;white-space:pre-wrap;line-height:1.45}
+.remark small,.remark strong,.remark button.text,#replyTarget{font-size:.78rem;color:var(--tone)}
+.remark button.text{min-height:36px;padding:0 12px 0 0}
+.remark.nested{margin-left:36px}
+.remark.nested .avatar{width:27px;height:27px}
+#xreply{margin:0;padding:12px 0 0;display:block;border-top:1px solid var(--line)}
+#replyTarget:not(:empty){display:flex;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.sendRemark{gap:8px}
+.sendRemark input{flex:1;min-width:0;border:0;border-radius:25px;background:var(--raised);margin:0;font-size:16px;height:44px;padding:0 14px}
+.sendRemark button{width:43px;height:43px;border-radius:50%;background:var(--ink);color:var(--surface)}
+@media(max-width:650px){
+ .socialMain .feedNav{gap:0;justify-content:space-between}
+ .discoverTools{gap:5px}
+ .discoverTools .text,.pickTraining{font-size:.8rem}
+ dialog.sheet[open]:has(.discussion){width:100%;margin:auto auto 0;border-radius:26px 26px 0 0;padding:8px 16px max(env(safe-area-inset-bottom),14px)}
+ .sheet:has(.discussion):before{display:none}
+ .intro:has([data-do="xpost"]) .actions{width:auto;flex-direction:row}
+ .intro:has([data-do="xpost"]) .actions .primary{white-space:nowrap;flex:none;width:auto;min-height:39px;padding:0 13px}
+ .sheet:has(.discussion) .dialogHead{padding-top:12px;position:relative}
+ .sheet:has(.discussion) .dialogHead:before{content:"";position:absolute;left:calc(50% - 19px);top:1px;background:var(--line);width:38px;height:4px;border-radius:3px}
+}
+@media(max-width:360px){.discoverTools .text svg{display:none}}
+@keyframes revealRank{from{opacity:0;transform:translateY(10px) scale(.8) rotate(-8deg)}65%{transform:scale(1.06)}}
+@keyframes liftSheet{from{opacity:.3;transform:translateY(40px)}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.stillUI) .unlocked .rankStamp,html:not(.stillUI) .postTools :is(.booked,.liked) svg{animation:revealRank .42s var(--ease) both}
+ html:not(.stillUI) dialog.sheet[open]:has(.discussion){animation:liftSheet .26s var(--ease) both}
+}

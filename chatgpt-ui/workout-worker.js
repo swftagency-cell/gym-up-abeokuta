@@ -1,9 +1,9 @@
 // Only cache the public shell and user-selected public exercise demos.
 // Never cache API responses, account state, signed photos or checkout pages.
-const shell='gymup-shell-6.1',videos='gymup-motion-v1'
+const shell='gymup-shell-6d.1',videos='gymup-motion-v1'
 const files=['/','/mark.svg','/anton.woff2','/manrope.woff2',
- ...'style hub personal finish bridge explore studio community appearance programmes branches personalise account'.split(' ').map(n=>'/'+n+'.css'),
- ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates planner account offline finish'.split(' ').map(n=>'/'+n+'.js')]
+ ...'style hub personal finish bridge explore studio community appearance programmes branches personalise account discover'.split(' ').map(n=>'/'+n+'.css'),
+ ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates planner account offline discover finish'.split(' ').map(n=>'/'+n+'.js')]
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('gymup-shell-')&&k!==shell)await caches.delete(k)

@@ -71,6 +71,7 @@ function loadDevice(){
   }
  }
  if(!old&&!serverState?.name)state.name=hub.userName?hub.userName.split(' ')[0]:'Athlete'
+ if(state.personal?.experience==='Getting started')state.personal.experience='New to training'
  restoreArea()
  // Old numeric bookmarks cannot be safely matched after reordering branches.
  if(state.saved.some(x=>typeof x==='number')||Object.keys(state.visits).some(x=>/^\d+$/.test(x))){
@@ -150,7 +151,9 @@ function settingsPage(){
  ${hub.showDemoRoster?tile('uauth','UserRoundCog','Switch demo account'):''}
  ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or create account','primary wide')}</section>
  <section class="card settingGroup"><h2>Training & health</h2>
- ${tile('uquiz','ListChecks','Training preferences',(state.place||'Gym')+' · '+p.experience)}
+ ${tile('levelRank','Trophy','Training badge',rankTitle())}
+ ${tile('levelPick','SlidersHorizontal','Training experience',p.experience+' · Private')}
+ ${tile('uquiz','ListChecks','Training preferences',(state.place||'Gym')+' · '+p.focus)}
  ${tile('pGoals','Target','Fitness & nutrition goals',state.goal+' sessions per week · '+number(state.cal)+' kcal daily')}
  ${tile('pEdit','Scale','Body details & units',p.unit==='kg'?'Kilograms':'Pounds')}
  ${tile('pHealth','HeartPulse','Apple Health',healthData()?nativeData?'HealthKit active':'Imported on this device':bridge()?'Connect HealthKit':'Import from iPhone')}</section></div>
@@ -347,14 +350,22 @@ function entryView(){
 }
 
 const focuses=[['Build strength','Dumbbell'],['Build muscle','BicepsFlexed'],['Improve endurance','Activity'],['Stay consistent','CalendarCheck'],['Improve mobility','PersonStanding'],['General fitness','HeartPulse']]
-const levels=[['Getting started','Footprints','New to training or coming back after a break'],['Intermediate','ChartNoAxesColumn','I train regularly and know the basics'],['Advanced','Trophy','I follow a structured training program']]
+const levels=[
+ ['New to training','Footprints','I’m learning the movements.'],
+ ['Beginner','Dumbbell','I know the basics and want guidance.'],
+ ['Intermediate','ChartNoAxesColumn','I train regularly and can follow a plan.'],
+ ['Advanced','Layers','I adapt my own training blocks.'],
+ ['Competitive','Trophy','I train for an event or sport.']
+]
 const venues=[['Gym','Building2','Weights, benches and machines'],['Home','House','Bodyweight exercises and simple equipment'],['Outdoors','Trees','Walking, running and open spaces']]
 const choices=()=>[focuses,levels,venues,Array.from({length:7},(_,i)=>[i+1])][stage]
 const optionKey=()=>['focus','experience','place','sessions'][stage]
 function recommendation(x){
  if(x.focus==='Improve mobility')return 4
  if(x.place==='Outdoors'||x.focus==='Improve endurance'&&x.place!=='Home')return 2
- if(x.place==='Home'||x.experience==='Getting started')return 3
+ if(['New to training','Getting started'].includes(x.experience))return 3
+ if(x.experience==='Beginner'||x.place==='Home')return 6
+ if(x.experience==='Competitive'&&x.focus==='Stay consistent')return 5
  return x.focus==='Build muscle'?1:0
 }
 function saveSurvey(){
@@ -366,12 +377,13 @@ function startSurvey(revisit=false){
  stage=cached?.stage||0
  const p=prefs()
  draft=cached?.draft||{name:p.fullName||(hub.userName||(hub.me?member(hub.me).name:state.onboarded?privateName():'')),focus:p.fullName||state.onboarded?p.focus:'',experience:p.fullName||state.onboarded?p.experience:'',place:state.place||'',sessions:state.onboarded||p.fullName?Math.min(state.goal,7):3}
+ if(draft.experience==='Getting started')draft.experience='New to training'
  if(cached?.destination)destination=cached.destination
  saveSurvey();replaceRoute('Setup');openScreen('Setup')
 }
 function surveyContent(){
  const questions=['What’s your goal?','What’s your experience level?','Where do you train?','How often will you train?']
- const hints=['Choose your main focus. You can change it anytime.','Choose the level that best describes you.','Pick the place you use most often.','Choose a realistic number of sessions per week.']
+ const hints=['Choose your main focus. You can change it anytime.','This is private. It guides your workouts and Discover feed.','Pick the place you use most often.','Choose a realistic number of sessions per week.']
  const selected=draft[optionKey()]
  const workout=plans[recommendation(draft)]
  $('#entryContent').innerHTML=`<div class="intakeBody">

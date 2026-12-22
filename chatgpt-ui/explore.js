@@ -155,14 +155,16 @@ const workoutKey=i=>'plan-'+norm(plans[i].slice(0,2).join(' ')).replaceAll(' ','
 function workoutRows(){
  const f=trainFilter,showExercises=f.view==='Exercises'
  const fits=i=> (f.limit==='Any length'||plans[i][3]<=parseInt(f.limit))&&(f.level==='Level'||plans[i][4]===f.level)
+ const suggested=recommendation({...prefs(),place:state.place})
  const entries=showExercises?exercises.filter(m=>{
   const kit=m.kit==='Bodyweight'?'No equipment':m.kit
   return m.links.some(fits)&&(f.kit==='Equipment'||f.kit===kit||(f.kit==='Gym'&&['Barbell','Machine','Bench','Step'].includes(kit)))&&trainingMatch([m.name,m.muscle,m.kit,m.aliases,kit].join(' '),f.query)
- }).map(exerciseCard):plans.flatMap(([a,b,pic,min,level,moves],i)=>{
+ }).map(exerciseCard):plans.map((p,i)=>i).sort((a,b)=>Number(b===suggested)-Number(a===suggested)).flatMap(i=>{
+  const [a,b,pic,min,level,moves]=plans[i]
   const equipment=planEquipment[i],saved=state.routines?.includes(workoutKey(i))
   const keywords=[a,b,min+' min',level,equipment,equipment==='Gym'?'strength':'home',...moves,...moves.map(x=>movementTags[x])].join(' ')
   if(!fits(i)||(f.saved&&!saved)||(f.kit!=='Equipment'&&f.kit!==equipment)||!trainingMatch(keywords,f.query))return []
-  return [`<div class="routineCard">${btn('details:'+i,photo(pic)+'<span><small>'+equipment+' · '+level+'</small><strong>'+a+' '+b+'</strong><small>'+I('Clock3',15)+min+' min <i></i>'+moves.length+' exercises</small></span>','local plan')}${circle('keepPlan:'+i,'Bookmark',(saved?'Unsave ':'Save ')+a+' '+b,'keepPlan'+(saved?' kept':''))}</div>`]
+  return [`<div class="routineCard">${btn('details:'+i,photo(pic)+'<span><small>'+(i===suggested?'For you · ':'')+equipment+' · '+level+'</small><strong>'+a+' '+b+'</strong><small>'+I('Clock3',15)+min+' min <i></i>'+moves.length+' exercises</small></span>','local plan')}${circle('keepPlan:'+i,'Bookmark',(saved?'Unsave ':'Save ')+a+' '+b,'keepPlan'+(saved?' kept':''))}</div>`]
  })
  return `<div class="between libCount"><b>${entries.length} ${showExercises?'exercise':'workout'}${entries.length===1?'':'s'}</b>${libActive()?btn('libReset','Clear filters','text'):''}</div>`+(entries.length?'<section class="'+(showExercises?'moveList':'three')+'">'+entries.join('')+'</section>':'<div class="blank">'+I(f.saved?'Bookmark':'Search',30)+'<h3>'+(f.saved?'No saved workouts here':'No matches yet')+'</h3>'+btn('libReset','Browse all '+f.view.toLowerCase(),'pill')+'</div>')
 }

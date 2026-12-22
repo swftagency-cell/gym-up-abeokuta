@@ -1,5 +1,5 @@
 'use strict'
-const defaultPreferences={focus:'General fitness',experience:'Getting started',location:'',steps:8000,p:150,c:270,f:80,unit:'kg',weights:{},height:'',goalWeight:''}
+const defaultPreferences={focus:'General fitness',experience:'New to training',location:'',steps:8000,p:150,c:270,f:80,unit:'kg',weights:{},height:'',goalWeight:''}
 const prefs=()=>({...defaultPreferences,...state.personal})
 const privateName=()=>prefs().fullName||(hub.me&&state.name==='Tobi'?member(hub.me).name:state.name)
 function privateAvatar(){const p=prefs();return p.image?visual({image:p.image},'avatar'):hub.me?avatar(hub.me):!p.fullName&&state.seed?photo('tobi','avatar'):visual({name:privateName()},'avatar')}
@@ -36,7 +36,7 @@ function personalDashboard(){
  <div class="profilePanel">${topography()}<div class="identityCard">${btn('pEdit',privateAvatar(),'portrait','Edit private profile photo')}<div><div class="tag">My progress</div><h1>${E(privateName())}<em>.</em></h1><div class="bioLine">${status.map(E).join(' · ')}</div></div></div>
  ${btn('pEdit',I('Pencil',15)+'Edit profile','pill editMe','Edit personal profile')}
  <div class="myStats">${[[I('Dumbbell',19),weekLogs.length,'Sessions · 7 days'],[I('Clock3',18),min+' min','Training · 7 days'],[I('Flame',19,true),streak()+' '+(streak()===1?'day':'days'),'Current streak']].map(([icon,v,n])=>`<div><strong>${icon}${v}</strong><small>${n}</small></div>`).join('')}</div></div>
- ${hub.signed&&state.workouts.length?btn("socialWeek",I("Share2",16)+"Share progress","pill dashShare"):""}<div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
+ ${myMilestone()}${hub.signed&&state.workouts.length?btn("socialWeek",I("Share2",16)+"Share progress","pill dashShare"):""}<div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
  ${healthPanel()}</div>
  <div class="myGrid secondGrid">
  <section class="card"><div class="between"><h2>My goals</h2>${btn('pGoals',I('SlidersHorizontal',15)+'Edit goals','pill')}</div>
@@ -99,7 +99,7 @@ function editPrivate(){
  ${input('Your name','fullName',privateName(),'required maxlength="42"')}
  ${input('City (optional)','location',p.location,'maxlength="46" placeholder="e.g. Abeokuta"')}
  ${choose('focus','Training goal',['General fitness','Build muscle','Improve endurance','Build strength','Stay consistent','Improve mobility'],p.focus)}
- ${choose('experience','Experience',['Getting started','Intermediate','Advanced'],p.experience)}
+ ${choose('experience','Experience',levels.map(x=>x[0]),p.experience)}
  <div class="fields">${input('Height (cm)','height',p.height,'type="number" min="1" max="300" step=".1" placeholder="Optional"')}${choose('unit','Weight units',['kg','lb'],p.unit)}</div>
  ${note('Your private photo, location and body measurements stay here. Signed-in members sync their training name and goals.') }${submit('Save profile')}</form>`)
 }
@@ -219,6 +219,7 @@ function personalSubmit(form,f){task(async()=>{
  next.health={days,updated:Date.now()};message='Apple Health data imported';metric=list[0]
  }
  try{state=next;save()}catch{state=original;throw Error('Storage full. Free some space and try again.')}
+ if(form.id==='p-person'&&!state.session)slide=recommendation({...prefs(),place:state.place})
  finishHub(message);if(metric)focusMetric(metric)
 })}
 document.addEventListener('change',async e=>{
