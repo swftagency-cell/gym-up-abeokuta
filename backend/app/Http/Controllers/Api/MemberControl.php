@@ -136,7 +136,10 @@ final class MemberControl
                 ||DB::table('programme_members')->whereIn('programme_id',DB::table('training_programmes')->select('id')->where('owner',$id))->exists(),
                 409,'Contact support to resolve orders or enrolled members before deleting this account.');
             $posts=DB::table('hub_posts')->where('owner',$id)->pluck('id');
-            DB::table('hub_comments')->where('owner',$id)->orWhereIn('post_id',$posts)->delete();
+            $comments=DB::table('hub_comments')->where('owner',$id)->orWhereIn('post_id',$posts);
+            ChatGptHubController::clearDiscussion($comments->pluck('id'));
+            $comments->delete();
+            DB::table('hub_links')->where('kind','audience')->whereIn('owner',$posts)->delete();
             DB::table('hub_links')->where('owner',$id)->orWhere('target',$id)->orWhereIn('target',$posts)->delete();
             foreach (['hub_posts','hub_messages','hub_items'] as $table) DB::table($table)->where('owner',$id)->delete();
         }
