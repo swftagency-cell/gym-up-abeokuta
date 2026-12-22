@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('level'))return discoverAction(a,arg)
  if(a.startsWith('acct'))return accountAction(a,arg)
  if(a.startsWith('dish'))return dishAction(a,arg)
  if(a.startsWith('weekPlan'))return plannerAction(a,arg)
@@ -230,7 +231,7 @@ document.addEventListener('submit',e=>{
   if(form.dataset.finish==='true')state.session=null
   saveEntry('workouts',entry)
   if(entry.weekId&&state.trainingWeek?.id===entry.weekId)state.trainingWeek.days[entry.weekIndex].completed=entry.idem||true
-  commit('Workout saved');break
+  commit('Workout saved');showEarnedRank(entry);break
  }
  case 'visit':{
   const g=gymList().find(g=>g.id===id);if(!g)return

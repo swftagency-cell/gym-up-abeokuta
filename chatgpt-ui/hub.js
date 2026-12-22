@@ -46,7 +46,7 @@ function visual(x,cls=''){return x.photo?`<img class="${cls}" src="/api/picture/
 const avatar=id=>visual(member(id),'avatar')
 function person(id,sub,actionButton=''){
  let m=member(id)
- return `<div class="identity">${btn('xperson:'+id,avatar(id)+`<span><b>${E(m.name)}</b><small>${E(sub||m.role+(m.demo?' · Example':''))}</small></span>`,'person')}${actionButton}</div>`
+ return `<div class="identity">${btn('xperson:'+id,avatar(id)+`<span><b>${E(m.name)}${rankStamp(m.rank)}</b><small>${E(sub||m.role+(m.demo?' · Example':''))}</small></span>`,'person')}${actionButton}</div>`
 }
 const follow=id=>own(id)?btn('xmember','Edit profile','pill'):btn('xfollow:'+id,linked('follow',id)?'Following':'Follow','pill '+(linked('follow',id)?'':'accent'))
 const refresh=()=>circle('xrefresh','RefreshCw','Refresh shared activity')
@@ -68,7 +68,7 @@ let requestNo=0
 async function sync(){
  const ticket=++requestNo
  try{
-  const response=await gymFetch('/api/feed',{cache:'no-store'})
+  const response=await gymFetch('/api/feed'+(location.hash.startsWith('#Community/post/')?'?post='+encodeURIComponent(location.hash.split('/')[2]):''),{cache:'no-store'})
   if(!response.ok)throw new Error()
   const data=await response.json()
   if(ticket===requestNo){
@@ -188,22 +188,12 @@ function listingFields(){
  f.querySelector('[type=submit]').textContent=!hub.me?'Continue to profile':cat==='Supplements'?'Submit for review':item(f.dataset.id)?'Save changes':'Publish listing'
 }
 const replies=id=>(offline?localShop.comments:hub.comments||[]).filter(c=>c.post===id&&!linked('mute',c.owner))
-function postCard(x){
- let liked=linked('heart',x.id),attached=item(x.listing),isMine=own(x.owner)
- return `<article class="card story">${person(x.owner,dateLabel(x.created)+' · '+member(x.owner).role,isMine?circle('xdelete:'+x.id,'Trash2','Delete post'):follow(x.owner))}
- <p>${E(x.body)}</p>${progressCard(x.progress)}${x.pic||x.photo?visual(x,'storyPhoto'):''}
- ${attached&&attached.status==='Listed'?btn('xitem:'+attached.id,visual(attached)+`<span class="grow"><small>${attached.category==='Plans'?'Training plan':attached.category}</small><b>${E(attached.title)}</b></span><b>${cash(attached.price)}</b>`+I('ChevronRight',17),'orderRow attached'):''}
- <div class="between storyActions"><div class="row">${btn('xheart:'+x.id,I('Heart',19,liked)+(x.hearts??links().filter(l=>l.kind==='heart'&&l.target===x.id).length),liked?'liked':'','Like update')}${btn('xreply:'+x.id,I('MessageCircle',18)+replies(x.id).length,'','View comments')}</div>${!isMine?btn('xflag:'+x.id,I('Flag',16),'text','Report or hide post'):''}</div>
- ${replies(x.id).slice(-2).map(commentHtml).join('')}</article>`
-}
-function commentHtml(c){return `<p class="reply"><b>${c.local?'You':E(member(c.owner).name)}</b> ${E(c.body)} ${own(c.owner)?btn('xunreply:'+c.id,I('Trash2',15),'text','Remove comment'):''}</p>`}
-function thread(id){
- let x=post(id);if(!x||hidden(id)||linked('mute',x.owner))return
- if(!hub.me||offline)return publicProfile('','reply:'+id)
- dialog('Comments',person(x.owner)+`<p class="copy">${E(x.body)}</p>${progressCard(x.progress)}`+replies(id).map(commentHtml).join('')+`<form id="xreply" data-id="${id}">${input('Add a comment','body','','required maxlength="400"') }${note('Comments are saved to the public community feed.')}${submit('Add comment')}</form>`)
-}
 function openDeepLink(){
  const [,type,id]=location.hash.slice(1).split('/')
+ if(type==='post'){
+  if(post(id))return thread(id,'',true)
+  return sync().then(()=>{if(location.hash==='#Community/post/'+id)thread(id,'',true)})
+ }
  if(type==='profile'&&members().some(m=>m.id===id))personPage(id)
  if(type==='listing'&&item(id))detail(item(id))
 }
@@ -212,7 +202,7 @@ function hubAction(a,id){task(async()=>{
  switch(a){
  case 'xcopy':{
   const url=location.origin+location.pathname+'#'+(id.startsWith('listing')?'Marketplace':'Community')+'/'+id
-  try{await navigator.clipboard.writeText(url);const button=modal.querySelector('[data-do="xcopy:'+id+'"]');if(button)button.textContent='Link copied'}
+  try{await navigator.clipboard.writeText(url);const button=modal.querySelector('[data-do="xcopy:'+id+'"]');if(button&&modal.open)button.textContent='Link copied';else toast('Link copied')}
   catch{dialog('Share link',input('Copy this link','link',url,'readonly'));modal.querySelector('input').select()}break}
  case 'xrefresh':await sync();finishHub(offline?'Connection unavailable':'Up to date');break
  case 'xcategory':category=id;if(category==='Plans')shopMode='All';render();document.querySelector('.tools .picked')?.scrollIntoView({block:'nearest',inline:'center'});break
@@ -225,7 +215,7 @@ function hubAction(a,id){task(async()=>{
  case 'xreply':thread(id);break
  case 'xdelete':confirmAction('Delete this post?','It will disappear from the public feed.','xconfirmDelete:'+id,'Delete');break
  case 'xconfirmDelete':await update({op:'delete',id});finishHub('Post deleted');break
- case 'xunreply':await update({op:'unreply',id});finishHub('Comment removed');break
+ case 'xunreply':{const pid=$('#xreply')?.dataset.id;await update({op:'unreply',id});finishHub('Comment removed');if(pid)thread(pid);break}
  case 'xflag':dialog('Report or hide',`<form id="xflag" data-id="${id}">${choose('reason','Reason',['Spam','Misleading claims','Abuse','Other'])}${note('This hides the item for you and records a report for operator review.')}${submit(post(id)?.demo?'Hide example':'Report and hide')}</form>`);break
  case 'xheart':case 'xfollow':case 'xmute':{
   let kind=a.slice(1),on=!linked(kind,id)
@@ -304,7 +294,7 @@ function hubSubmit(form,f){task(async()=>{
  case 'xpost':await update({op:'post',...values,...sharePayload(form),image:await picture(file)});if(page!=='Community')action('nav','Community');feed='For you';finishHub('Update published');break
  case 'xflag':if(!hub.signed||post(id)?.demo){localShop.hidden.push(id);persist()}else{if(!requireMember())return;await update({op:'flag',id,...values})}finishHub('Reported and hidden');break
  case 'xreply':if(!hub.me)return publicProfile('','reply:'+id)
-  await update({op:'reply',id,body:f.body});render();thread(id);toast('Comment added');break
+  {const sent=await update({op:'reply',id,body:f.body,parent:f.parent||null});render();thread(id,sent)};break
  case 'xitem':{
   if(!hub.signed){publicProfile();return}
   if(f.category!=='Plans'){

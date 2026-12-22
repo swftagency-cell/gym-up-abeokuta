@@ -5,10 +5,10 @@ const weekDay=n=>(date(n).getDay()+6)%7
 let weekDraft=null
 function weekDefaults(){
  const last=state.trainingWeek?.settings
- if(last)return structuredClone(last)
+ if(last)return {...structuredClone(last),level:prefs().experience,focus:prefs().focus}
  const count=Math.min(7,Math.max(1,+state.goal||3))
  return {focus:prefs().focus,level:prefs().experience,place:state.place,kit:state.place==='Gym'?'Gym':'Bodyweight',
-  minutes:prefs().experience===levels[0][0]?20:35,days:Array.from({length:count},(_,i)=>weekDay(Math.floor(i*7/count)))}
+  minutes:[15,20,30,45,40][Math.max(0,levels.findIndex(x=>x[0]===prefs().experience))],days:Array.from({length:count},(_,i)=>weekDay(Math.floor(i*7/count)))}
 }
 function recentTraining(){
  return state.workouts.filter(x=>x.day>=key(-6)&&x.day<=key())
@@ -20,7 +20,8 @@ function buildWeek(settings){
   const group=pgMove(r.exercise)?.muscle
   if(group)freq[group]=(freq[group]||0)+1
  }
- const novice=level===levels[0][0],intense=focus===focuses[0][0],muscle=focus===focuses[1][0]
+ const skill=Math.max(0,levels.findIndex(x=>x[0]===level))
+ const novice=skill<2,intense=focus===focuses[0][0],muscle=focus===focuses[1][0]
  let lastHard=-2,ordinal=0
  const sessions=[]
  for(let n=0;n<7;n++){
@@ -34,7 +35,7 @@ function buildWeek(settings){
    reason=focus===focuses[4][0]?'Work through a comfortable range of motion.':'A lighter day between training sessions.'
    for(const name of plans[4][5])moves.push({...pgDefaultMove(name),amount:Math.floor(mins*6)-10,sets:2,rest:10})
   }else if(run){
-   title=novice?'Brisk walk':'Walk & run'
+   title=novice?'Brisk walk':skill===4?'Race rhythm':'Walk & run'
    reason=place==='Home'?'Choose a clear walking space or treadmill.':'Start and finish with a relaxed walk.'
    const names=novice?['Warm-up walk','Brisk walk','Cool-down walk']:plans[2][5]
    const bookend=Math.min(5,Math.floor(mins/4))
@@ -46,13 +47,13 @@ function buildWeek(settings){
    const lower=pick(['Legs','Glutes'],['Calf raise','Standing calf raise']),upper=pick(['Back','Chest','Shoulders'])
    const core=pick(['Core','Glutes']),accessories=pick(['Legs','Arms'])
    const groups=round?[upper,lower,accessories,core,pool]:[lower,upper,core,accessories,pool]
-   const rest=intense?90:60, seconds=rest+45
-   const total=Math.min(novice?12:level===levels[2][0]?24:18,Math.floor((minutes*60-60)/seconds))
-   const count=Math.min(6,Math.max(3,Math.ceil(total/(novice?2:3))))
+   const rest=intense?90:skill===4?75:60, seconds=rest+45
+   const total=Math.min([6,10,16,21,20][skill],Math.floor((minutes*60-60)/seconds))
+   const count=Math.min([3,4,5,6,5][skill],Math.max(3,Math.ceil(total/(novice?2:3))))
    const used=new Set(),chosen=new Set()
    for(let i=0;i<count;i++){
     const choices=(groups[i]||pool).filter(x=>!used.has(x.name))
-    const score=x=>(chosen.has(x.muscle)?50:0)+(freq[x.muscle]||0)+(x.kit===kit?0:2)+((x.id+ordinal*7)%pool.length)/pool.length
+    const score=x=>(skill===0&&x.kit!=='Bodyweight'?12:0)+(chosen.has(x.muscle)?50:0)+(freq[x.muscle]||0)+(x.kit===kit?0:2)+((x.id+ordinal*7)%pool.length)/pool.length
     const m=(choices.length?choices:pool.filter(x=>!used.has(x.name))).sort((a,b)=>score(a)-score(b))[0]
     if(!m)break
     chosen.add(m.muscle);used.add(m.name)
@@ -65,6 +66,7 @@ function buildWeek(settings){
    reason=(recent.some(w=>w.setLog?.length)?'Balances muscle groups against the last seven days. ':'')+'Start gently and choose a comfortable load.'
   }
   if(!reset){lastHard=n;ordinal++}
+  reason=['Watch each demonstration before your first set. ','Use the form cues and adjust each set. ','Compare with your previous session. ','Adapt the sets to your current training block. ','Fit this session around your event schedule. '][skill]+reason
   sessions.push({title,mins,moves,reason,date:key(n)})
  }
  return {id:crypto.randomUUID(),start:key(),end:key(6),settings,days:sessions}
