@@ -187,7 +187,7 @@ function listingFields(){
  f.elements.stock.disabled=isPlan;f.elements.stock.required=!isPlan;f.elements.content.disabled=!isPlan;f.elements.content.required=isPlan
  f.querySelector('[type=submit]').textContent=!hub.me?'Continue to profile':cat==='Supplements'?'Submit for review':item(f.dataset.id)?'Save changes':'Publish listing'
 }
-const replies=id=>(offline?localShop.comments:hub.comments||[]).filter(c=>c.post===id&&!linked('mute',c.owner))
+const replies=id=>(offline?localShop.comments:activeDiscussion?.id===id?activeDiscussion.rows:hub.comments||[]).filter(c=>c.post===id&&!linked('mute',c.owner))
 function openDeepLink(){
  const [,type,id]=location.hash.slice(1).split('/')
  if(type==='post'){
@@ -216,7 +216,7 @@ function hubAction(a,id){task(async()=>{
  case 'xdelete':confirmAction('Delete this post?','It will disappear from the public feed.','xconfirmDelete:'+id,'Delete');break
  case 'xconfirmDelete':await update({op:'delete',id});finishHub('Post deleted');break
  case 'xunreply':{const pid=$('#xreply')?.dataset.id;await update({op:'unreply',id});finishHub('Comment removed');if(pid)thread(pid);break}
- case 'xflag':dialog('Report or hide',`<form id="xflag" data-id="${id}">${choose('reason','Reason',['Spam','Misleading claims','Abuse','Other'])}${note('This hides the item for you and records a report for operator review.')}${submit(post(id)?.demo?'Hide example':'Report and hide')}</form>`);break
+ case 'xflag':dialog(activeDiscussion?.rows.some(c=>c.id===id)?'Report comment':'Report or hide',`<form id="xflag" data-id="${id}">${choose('reason','Reason',['Spam','Misleading claims','Abuse','Other'])}${note('This hides the item for you and records a report for operator review.')}${submit(post(id)?.demo?'Hide example':'Report and hide')}</form>`);break
  case 'xheart':case 'xfollow':case 'xmute':{
   let kind=a.slice(1),on=!linked(kind,id)
   if(offline||member(id).demo||post(id)?.demo)return toast('Connect to Gym Up to interact with real profiles.')
@@ -292,7 +292,7 @@ function hubSubmit(form,f){task(async()=>{
   else finishHub('Profile saved')
   break}
  case 'xpost':await update({op:'post',...values,...sharePayload(form),image:await picture(file)});if(page!=='Community')action('nav','Community');feed='For you';finishHub('Update published');break
- case 'xflag':if(!hub.signed||post(id)?.demo){localShop.hidden.push(id);persist()}else{if(!requireMember())return;await update({op:'flag',id,...values})}finishHub('Reported and hidden');break
+ case 'xflag':if(!hub.signed||post(id)?.demo){localShop.hidden.push(id);persist()}else{if(!requireMember())return;await update({op:'flag',id,...values})}finishHub(hub.signed&&!post(id)?.demo?'Reported and hidden':'Hidden on this device');break
  case 'xreply':if(!hub.me)return publicProfile('','reply:'+id)
   {const sent=await update({op:'reply',id,body:f.body,parent:f.parent||null});render();thread(id,sent)};break
  case 'xitem':{

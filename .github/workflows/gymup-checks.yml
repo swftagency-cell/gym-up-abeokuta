@@ -1,0 +1,71 @@
+name: Gym Up release checks
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: gymup_test
+          POSTGRES_DB: gymup_test
+          POSTGRES_PASSWORD: ephemeral_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gymup_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_URL: http://localhost
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: gymup_test
+      DB_PASSWORD: ephemeral_test
+      DB_SCHEMA: public
+      DB_SSLMODE: disable
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_sqlite, pdo_pgsql, mbstring, gd
+          coverage: none
+      - name: Browser logic
+        run: |
+          for f in chatgpt-ui/*.js; do node --check "$f"; done
+          node scripts/test-studio.cjs
+          node scripts/test-personalisation.cjs
+          node scripts/test-discover.cjs
+      - name: Account, sync and community tests
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          export APP_KEY="$(php artisan key:generate --show)"
+          DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit
+          export DB_CONNECTION=pgsql DB_DATABASE=gymup_test
+          php vendor/bin/phpunit
+          php artisan db:seed --force
+      - name: Rehearse recovery of synthetic records
+        run: |
+          set -euo pipefail
+          cid=$(docker ps --filter ancestor=postgres:16 --format '{{.ID}}')
+          db() { docker exec -i "$cid" "$@"; }
+          db pg_dump -U gymup_test -Fc gymup_test > "$RUNNER_TEMP/test.dump"
+          db createdb -U gymup_test restored
+          db pg_restore -U gymup_test --exit-on-error -d restored < "$RUNNER_TEMP/test.dump"
+          for name in gymup_test restored; do
+            db psql -XAt -v ON_ERROR_STOP=1 -U gymup_test -d "$name" < scripts/verify-restore.sql > "$RUNNER_TEMP/$name"
+          done
+          test -s "$RUNNER_TEMP/restored"
+          diff -u "$RUNNER_TEMP/gymup_test" "$RUNNER_TEMP/restored"

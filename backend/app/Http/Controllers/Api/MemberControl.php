@@ -139,7 +139,7 @@ final class MemberControl
             $comments=DB::table('hub_comments')->where('owner',$id)->orWhereIn('post_id',$posts);
             ChatGptHubController::clearDiscussion($comments->pluck('id'));
             $comments->delete();
-            DB::table('hub_links')->where('kind','audience')->whereIn('owner',$posts)->delete();
+            DB::table('hub_links')->whereIn('kind',['audience','routine'])->whereIn('owner',$posts)->delete();
             DB::table('hub_links')->where('owner',$id)->orWhere('target',$id)->orWhereIn('target',$posts)->delete();
             foreach (['hub_posts','hub_messages','hub_items'] as $table) DB::table($table)->where('owner',$id)->delete();
         }

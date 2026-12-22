@@ -71,3 +71,14 @@ dialog.sheet:has(.discussion) .dialogHead{touch-action:none;flex-shrink:0;margin
  html:not(.stillUI) .unlocked .rankStamp,html:not(.stillUI) .postTools :is(.booked,.liked) svg{animation:revealRank .42s var(--ease) both}
  html:not(.stillUI) dialog.sheet[open]:has(.discussion){animation:liftSheet .26s var(--ease) both}
 }
+.tryOptions{display:grid;gap:14px;padding:16px;border-radius:18px;background:var(--raised)}
+.tryOptions label:last-child{display:flex;align-items:center;gap:10px;margin:0}
+.tryOptions input[type=checkbox]{width:20px;height:20px;accent-color:var(--orange)}
+#tryMoves{margin:8px 0 20px}
+#tryMoves small{display:block;margin-top:4px;color:var(--tone)}
+.streamPost .menuRow{background:var(--raised);padding:13px;border-radius:16px;margin:12px 0;text-align:left}
+.remark button.text{min-height:40px}
+.remark>button{justify-content:center;min-width:40px}
+#threadList [data-do=levelOlder]{margin-bottom:12px}
+.tryOptions label:first-child{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;margin:0}
+.tryOptions select{margin:0;max-width:100%}

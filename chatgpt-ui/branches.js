@@ -259,7 +259,7 @@ function inboxRows(){
  if(hub.me){
   for(const l of hub.links||[])if(l.kind==='follow'&&l.target===hub.me&&!linked('mute',l.owner))add('community',l.id,'UserPlus',member(l.owner).name,'Followed you','xperson:'+l.owner)
   const mine=new Set((hub.posts||[]).filter(p=>p.owner===hub.me).map(p=>p.id))
-  for(const c of [...(hub.comments||[])].reverse())if(mine.has(c.post)&&c.owner!==hub.me&&!linked('mute',c.owner))add('community',c.id,'MessageCircle',member(c.owner).name,'Commented · '+c.body.slice(0,85),'xreply:'+c.post)
+  for(const c of [...(hub.comments||[])].reverse())if((mine.has(c.post)||c.replyTo===hub.me)&&c.owner!==hub.me&&!linked('mute',c.owner))add('community',c.id,'MessageCircle',member(c.owner).name,(c.replyTo===hub.me?'Replied · ':'Commented · ')+c.body.slice(0,85),'levelNotice:'+c.id)
  }
  if(allOrders().length)add('orders','orders'+ordersToken(),'ShoppingBag','Marketplace orders',purchases().length+' purchases · '+sales().length+' sales','xorders')
  if(!allProgrammes().some(inProgress)||state.session)add('training','training'+key()+(state.session?'active':''),'Dumbbell',state.session?'Resume your session':'Your next workout',state.session?sessionTitle(state.session):plans[slide].slice(0,2).join(' '),state.session?'resumeSession':'details:'+slide)
