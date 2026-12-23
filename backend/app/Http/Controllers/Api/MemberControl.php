@@ -6,6 +6,7 @@ use App\Models\HubMember;
 use App\Models\User;
 use App\Models\UserAppState;
 use App\Support\CurrentUser;
+use App\Support\AccountEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +70,8 @@ final class MemberControl
                     RateLimiter::hit($limit,600);
                     $code = (string) random_int(100000,999999);
                     $data['confirmation']=['email'=>$email,'key'=>Hash::make($code),'expires'=>time()+600,'version'=>$u->session_version,'sid'=>$sid];
-                    Mail::raw("Your Gym Up verification code is $code. It expires in 10 minutes. Never share this code.",fn($m)=>$m->to($email)->subject('Verify your Gym Up email'));
+                    $mail = AccountEmail::verification($code, $action==='email');
+                    Mail::send(AccountEmail::VIEWS, $mail, fn($m)=>$m->to($email)->subject($mail['heading'].' · Gym Up'));
                 } else {
                     $check=$data['confirmation']??null;
                     $code=$request->validate(['code'=>'required|digits:6'])['code'];

@@ -197,9 +197,7 @@ class AuthController extends Controller
         abort_unless(config('gymup.recovery'), 503, 'Email recovery is not available yet.');
         $email = strtolower($request->validate(['email' => 'required|email'])['email']);
         if (! CurrentUser::reserved($email)) {
-            ResetPassword::createUrlUsing(
-                fn ($user, $token) => rtrim(config('app.url'), '/').'/#Recover/'.rawurlencode($token).'/'.rawurlencode($user->email)
-            );
+            ResetPassword::toMailUsing([\App\Support\AccountEmail::class, 'reset']);
             try {
                 Password::sendResetLink(['email' => $email]);
             } catch (\Symfony\Component\Mailer\Exception\TransportExceptionInterface) {
