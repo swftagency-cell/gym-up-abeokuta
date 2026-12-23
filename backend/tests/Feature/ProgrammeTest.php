@@ -33,6 +33,13 @@ class ProgrammeTest extends TestCase
         $change('publish',compact('plan','id')+['revision'=>1])->assertOk();
         $change('draft',compact('plan','id')+['revision'=>1])->assertStatus(409);
         $this->loginAs('femi');
+        $attach=fn($routine)=>$this->postJson('/api/update',['op'=>'post','body'=>'Try my session','routine'=>$routine]);
+        $attach($id.':1:0')->assertUnprocessable();
+        $this->loginAs('ada');
+        $attach($id.':1:99')->assertUnprocessable();
+        $attach($id.':1:0')->assertOk();
+        $this->loginAs('femi');
+        $this->getJson('/api/feed')->assertJsonFragment(['routine'=>$id.':1:0']);
         $change('save',compact('id'))->assertOk();
         $change('join',compact('id'))->assertOk();
         $change('schedule',compact('id')+['date'=>'2027-01-10'])->assertOk();

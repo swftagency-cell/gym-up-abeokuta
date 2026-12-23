@@ -78,9 +78,10 @@ function personPage(id){
  const recent=visiblePosts().filter(x=>x.owner===id)
  dialog('Profile',`<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
+ ${!mine&&hub.me?btn('levelBlock:'+id,'Block member','text wide')+(followsMe(id)?btn('levelRemove:'+id,'Remove follower','text wide'):''):''}
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}
  ${shop.length&&!muted?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${E(x.category)}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}
- ${muted?'':pgProfile(id)}<h3>Recent posts</h3>${recent.map(x=>btn('xreply:'+x.id,`<span>${E(x.body)}</span>${progressCard(x.progress)}${x.photo||x.pic?visual(x,'storyPhoto'):''}<small>${dateLabel(x.created)} · ${labelCount(replies(x.id).length,'comment')}</small>`,'profilePost socialUpdate')).join('')||empty(muted?'You muted this profile.':'No posts yet.')}`)
+ ${muted?'':pgProfile(id)}<h3>Recent posts</h3>${recent.map(x=>btn('xreply:'+x.id,`<span>${E(x.body)}</span>${progressCard(x.progress)}${x.photo||x.pic?visual(x,'storyPhoto'):''}<small>${dateLabel(x.created)} · ${labelCount(x.commentCount??replies(x.id).length,'comment')}</small>`,'profilePost socialUpdate')).join('')||empty(muted?'You muted this profile.':'No posts yet.')}`)
 }
 function progressCard(data){
  if(!data)return ''
@@ -116,7 +117,7 @@ function newPost(workout){
  if(workout&&!selected)return dialog('Share progress',note(ready.length||state.workouts.length?'Wait for your workout to sync, then try again.':'Log a workout to create a progress card.')+btn('nav:Workouts','Open training','primary wide'))
  dialog('Share an update',`<form id="xpost">${area(hub.profileHidden?'Private post':'Public post','body','',1000,1,'What happened in training today?')}
  ${ready.length?`<label>Progress card<select id="shareActivity"><option value="">No card</option>${week?'<option value="week">Last 7 days</option>':''}${ready.map(w=>'<option value="'+E(w.serverId)+'">'+E(w.title)+' · '+pretty(w.day)+' · '+w.mins+' min</option>').join('')}</select></label><div id="sharePreview"></div>`:''}
- ${choose('audience','Suggested for',['Everyone',...levels.map(x=>x[0])],'Everyone')}
+ ${routineOptions()}${choose('audience','Suggested for',['Everyone',...levels.map(x=>x[0])],'Everyone')}
  ${note('This tag helps people find your post. It doesn’t restrict who can see it.')}
  ${imageInput()}${active.length?`<label>Feature a listing<select name="listing"><option value="">None</option>${active.map(x=>`<option value="${x.id}">${E(x.title)}</option>`).join('')}</select></label>`:''}
  ${note(hub.profileHidden?'Only you can see this post until you make your community profile public.':'Anyone can see this post, including the photo and any card you attach.') }${submit('Publish post')}</form>`)

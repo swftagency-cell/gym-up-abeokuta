@@ -37,6 +37,7 @@ trait DiscoveryTools
         if ($viewer === $owner) {
             return;
         }
+        abort_if($this->blockedMembers($viewer)->contains($owner), 404);
         $member = HubMember::findOrFail($owner);
         abort_if(UserAppState::where('user_id', $member->user_id)->where('state_json->profileHidden', true)->exists(), 404);
         abort_if(HubLink::where(['owner' => $viewer, 'kind' => 'mute', 'target' => $owner])->exists(), 404);
@@ -58,7 +59,7 @@ trait DiscoveryTools
         return DB::transaction(function () use ($input, $member) {
             $this->visiblePost($input['id'], $member->id);
             if (! empty($input['parent'])) {
-                $parent = HubComment::where('post_id', $input['id'])->lockForUpdate()->findOrFail($input['parent']);
+                $parent = $this->readableComments($member->id, $this->excludedMembers($member->id))->where('post_id', $input['id'])->lockForUpdate()->findOrFail($input['parent']);
                 $this->assertVisibleMember($parent->owner, $member->id);
             }
             $comment = HubComment::create(['post_id' => $input['id'], 'owner' => $member->id, 'body' => trim($input['body'])]);
@@ -72,7 +73,7 @@ trait DiscoveryTools
 
     public static function clearDiscussion($commentIds): void
     {
-        HubLink::whereIn('kind', ['parent', 'clap'])->whereIn('target', $commentIds)->delete();
-        HubLink::where('kind','parent')->whereIn('owner',$commentIds)->delete();
+        HubLink::whereIn('kind', ['parent', 'clap', 'hide'])->whereIn('target', $commentIds)->delete();
+        HubLink::where('kind', 'parent')->whereIn('owner', $commentIds)->delete();
     }
 }

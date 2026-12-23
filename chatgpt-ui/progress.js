@@ -48,6 +48,8 @@ function libraryConflict(){
 }
 function resolveLibrary(choice){
  const {field,conflict}=pending[0]
+ const previous=choice==='cloud'?state[field]:conflict.value
+ if(previous!=null)localStorage.setItem(deviceKey('previousLibrary'),JSON.stringify({field,value:previous}))
  pending=pending.filter(x=>x.field!==field)
  state.libraryVersions={...state.libraryVersions,[field]:conflict.version}
  if(choice==='cloud')state[field]=conflict.value
@@ -104,7 +106,9 @@ function progressStatus(){
  el.hidden=!hub.signed||!pending.length||!syncFailure
  el.textContent=pending[0]?.conflict?'Two versions · Review':syncFailure+' · Retry'
  const status=document.getElementById('cloudStatus')
- if(status)status.textContent=pending.length?(syncFailure||'Saving…'):'Activity synced'
+ if(status)status.textContent=syncLabel()
+ const summary=document.querySelector('[data-do="levelSync"] small')
+ if(summary)summary.textContent=syncLabel()
 }
 function recordRequest(op){
  if(op.kind==='library')return ['/api/update',{op:'control',intent:'library',field:op.field,value:op.value,revision:op.revision,base:op.base}]

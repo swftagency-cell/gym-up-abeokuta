@@ -64,7 +64,11 @@ class MemberControlTest extends TestCase
         $this->control('verify')->assertStatus(503);
         config(['gymup.recovery'=>true]);
         $code=null;
-        Mail::shouldReceive('raw')->twice()->andReturnUsing(function($text)use(&$code){preg_match('/\b\d{6}\b/',$text,$m);$code=$m[0];});
+        Mail::shouldReceive('send')->twice()->andReturnUsing(function($views,$data)use(&$code){
+            $code=$data['verificationCode'];
+            $this->assertMatchesRegularExpression('/^[0-9]{6}$/',$code);
+            $this->assertStringContainsString($code,view($views['html'],$data)->render());
+        });
         $this->control('verify')->assertOk();
         $this->control('confirm',['code'=>'000000'])->assertStatus(422);
         $this->control('confirm',compact('code'))->assertOk();
@@ -135,6 +139,8 @@ class MemberControlTest extends TestCase
         $this->control('verify')->assertOk();
         $this->postJson('/api/auth/forgot',['email'=>$u->email])->assertOk();
         \Illuminate\Support\Facades\Http::assertSentCount(2);
+        \Illuminate\Support\Facades\Http::assertSent(fn($r)=>str_contains($r['html']??'', 'Verify your email') && str_contains($r['text']??'', '10 minutes'));
+        \Illuminate\Support\Facades\Http::assertSent(fn($r)=>str_contains($r['text']??'', 'https://example.test/#Recover/') && str_contains($r['html']??'', '60 minutes') && str_contains($r['html']??'', rawurlencode($u->email)));
         \Illuminate\Support\Facades\Http::assertSent(fn($r)=>$r['to']===[$u->email] && str_contains($r['text']??'','verification code'));
         \Illuminate\Support\Facades\Http::assertSent(fn($r)=>str_contains($r['html']??'','https://example.test/#Recover/'));
     }

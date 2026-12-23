@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
-    use TrainingProgrammes, GymBranches, DiscoveryTools;
+    use TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
 
     public function feed(Request $request): JsonResponse
     {
@@ -51,9 +51,8 @@ class ChatGptHubController extends Controller
         $follows = HubLink::where('kind', 'follow');
         $followers = (clone $follows)->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total', 'target');
         $following = (clone $follows)->selectRaw('owner, count(*) as total')->groupBy('owner')->pluck('total', 'owner');
-        $privateUsers = \App\Models\UserAppState::where('state_json->profileHidden', true)
-            ->when($user,fn($q)=>$q->where('user_id','!=',$user->id))->pluck('user_id');
-        $privateMembers = HubMember::whereIn('user_id',$privateUsers)->pluck('id');
+        $privateMembers = $this->excludedMembers($meId);
+        $blocked = $meId ? HubMember::whereIn('id', HubLink::where(['kind'=>'block','owner'=>$meId])->select('target'))->get(['id','name']) : [];
         $ranks = $this->sharedRanks($privateMembers);
         $members = HubMember::whereNotIn('id',$privateMembers)->orderBy('created_at')->get()->map(fn (HubMember $m) => [
             'id' => $m->id,
@@ -88,11 +87,16 @@ class ChatGptHubController extends Controller
         $audiences=HubLink::where('kind','audience')->whereIn('owner',$rows->modelKeys())->pluck('target','owner');
         $hearts = HubLink::where('kind', 'heart')->whereIn('target', $rows->modelKeys())
             ->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total', 'target');
+        $readable=$this->readableComments($meId,$privateMembers)->whereIn('post_id',$rows->modelKeys());
+        $counts=(clone $readable)->selectRaw('post_id,count(*) as total')->groupBy('post_id')->pluck('total','post_id');
+        $routines=HubLink::where('kind','routine')->whereIn('owner',$rows->modelKeys())->pluck('target','owner');
         $posts = $rows->map(fn (HubPost $p) => [
                 'id' => $p->id,
                 'owner' => $p->owner,
                 'body' => $p->body,
                 'progress' => $p->progress,
+                'commentCount'=>(int)($counts[$p->id]??0),
+                'routine'=>$routines[$p->id]??null,
                 'audience' => $audiences[$p->id] ?? 'Everyone',
                 'hearts' => (int) ($hearts[$p->id] ?? 0),
                 'listing' => $p->listing,
@@ -132,22 +136,18 @@ class ChatGptHubController extends Controller
                 ];
             })->values()->all();
 
-        $comments = HubComment::whereNotIn('owner',$privateMembers)->whereIn('post_id', $rows->modelKeys())
-            ->orderByDesc('created_at')->orderByDesc('id')->limit(1000)->get()->reverse();
-        $commentIds=$comments->modelKeys();
-        $parents=HubLink::where('kind','parent')->whereIn('owner',$commentIds)->whereIn('target',$commentIds)->pluck('target','owner');
-        $claps=HubLink::where('kind','clap')->whereIn('target',$commentIds)->selectRaw('target, count(*) as total')->groupBy('target')->pluck('total','target');
-        $comments=$comments->map(fn (HubComment $c) => [
-                'parent' => $parents[$c->id] ?? null,
-                'claps' => (int) ($claps[$c->id] ?? 0),
-                'id' => $c->id,
-                'post' => $c->post_id,
-                'owner' => $c->owner,
-                'body' => $c->body,
-                'created' => $c->created_at?->getTimestampMs() ?? (time() * 1000),
-            ])->values()->all();
+        // Only carry recent inbox events. Discussion pages are fetched on demand.
+        $comments=[];
+        if ($meId) {
+            $mine=HubComment::where('owner',$meId)->select('id');
+            $answers=HubLink::where('kind','parent')->whereIn('target',$mine)->select('owner');
+            $events=(clone $readable)->where('owner','!=',$meId)->whereNotIn('post_id',HubLink::where(['owner'=>$meId,'kind'=>'hide'])->select('target'))->where(function($q)use($meId,$answers){
+                $q->whereIn('post_id',HubPost::where('owner',$meId)->select('id'))->orWhereIn('id',$answers);
+            })->orderByDesc('id')->limit(45)->get()->reverse();
+            $comments=$this->commentCards($events,$meId,$privateMembers);
+        }
 
-        $links = $meId ? HubLink::whereIn('kind', ['follow', 'heart', 'mute', 'bookmark', 'clap'])
+        $links = $meId ? HubLink::whereIn('kind', ['follow', 'heart', 'mute', 'bookmark', 'clap','less'])
             ->where(fn ($q) => $q->where('owner', $meId)
                 ->orWhere(fn ($f) => $f->where('kind', 'follow')->where('target', $meId)))
             ->get()
@@ -306,6 +306,14 @@ class ChatGptHubController extends Controller
 
             if ($user->role === 'OPERATOR') {
                 $moderation = [
+                    'emailChecks'=>[
+                        'Resend selected'=>config('mail.default')==='resend',
+                        'Sending key present'=>filled(config('services.resend.key')),
+                        'Sender address configured'=>(bool)filter_var(config('mail.from.address'), FILTER_VALIDATE_EMAIL),
+                        'HTTPS reset links'=>str_starts_with(config('app.url'),'https://'),
+                        'Recovery enabled'=>(bool)config('gymup.recovery'),
+                    ],
+                    'history'=>ModerationReport::whereIn('status',['RESOLVED','DISMISSED'])->latest('updated_at')->limit(20)->get(['target_type','status','updated_at']),
                     'reviewItems' => HubItem::where('status', 'Review')->get(['id', 'title', 'owner', 'price', 'category', 'terms'])->toArray(),
                     'reports' => ModerationReport::with('reporter:id,display_name')
                         ->where('status', 'OPEN')
@@ -314,6 +322,11 @@ class ChatGptHubController extends Controller
                         ->map(fn (ModerationReport $r) => [
                             'id' => $r->id,
                             'targetType' => $r->target_type,
+                            'preview'=>match($r->target_type){
+                                'COMMENT'=>HubComment::find($r->target_id)?->body,
+                                'POST'=>HubPost::find($r->target_id)?->body,
+                                default=>HubItem::find($r->target_id)?->title,
+                            },
                             'targetId' => $r->target_id,
                             'reason' => $r->reason,
                             'reporter' => $r->reporter?->display_name ?? 'Member',
@@ -336,7 +349,7 @@ class ChatGptHubController extends Controller
         return response()->json([
             'backend' => 'laravel-php',
             'branches' => $this->branchFeed($user,$managed),
-            'programmes' => $this->programmes($user, $meId),
+            'programmes' => $this->programmes($user, $meId,$routines->values()),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
             'profileHidden' => $signed && \App\Models\UserAppState::where('user_id',$user->id)->where('state_json->profileHidden',true)->exists(),
@@ -348,7 +361,7 @@ class ChatGptHubController extends Controller
             'userName' => $user?->display_name,
             'userEmail' => $user?->email,
             'userRole' => $user?->role,
-            'members' => $members,
+            'members' => $members, 'blocked'=>$blocked,
             'posts' => $posts,
             'items' => $items,
             'comments' => $comments,
@@ -531,12 +544,13 @@ class ChatGptHubController extends Controller
                 return response()->json(['error' => 'Operator permission required.'], 403);
             }
             $report = ModerationReport::findOrFail((string) $request->input('id'));
+            abort_unless($report->status==='OPEN',409,'Already reviewed.');
             $hide = (bool) $request->input('hide', false);
             $report->update([
                 'status' => $hide ? 'RESOLVED' : 'DISMISSED',
                 'resolution_note' => $hide ? 'Hidden by operator' : 'Reviewed and kept',
             ]);
-            if ($hide) {
+            if ($hide && $report->target_type!=='COMMENT') {
                 HubPost::where('id', $report->target_id)->update(['is_hidden' => true]);
                 HubItem::where('id', $report->target_id)->update(['status' => 'Archived']);
             }
@@ -549,8 +563,10 @@ class ChatGptHubController extends Controller
             return response()->json(['error' => 'Create your community profile first.'], 422);
         }
 
+        if ($op==='boundary') return $this->boundaries($request,$myMember->id);
         if ($op === 'post') {
             $validated = $request->validate([
+                'routine'=>['nullable','string','max:40','regex:/^[a-zA-Z0-9]{26}:[0-9]{1,7}:[0-9]{1,3}$/D'],
                 'audience' => ['sometimes',Rule::in(self::AUDIENCES)],
                 'body' => ['required', 'string', 'min:1', 'max:1000'],
                 'listing' => ['nullable', 'string', 'max:40'],
@@ -564,6 +580,7 @@ class ChatGptHubController extends Controller
                 ->where('owner', $myMember->id)->where('status', 'Listed')->exists()) {
                 throw ValidationException::withMessages(['listing' => 'Select your own active listing.']);
             }
+            $routine=$this->routineRef($validated,$myMember->id);
             $progress = $this->progressSnapshot($user, $validated);
             $photoId = $this->storePictureIfPresent($user->id, $validated['image'] ?? null);
             $post = HubPost::create([
@@ -575,6 +592,7 @@ class ChatGptHubController extends Controller
                 'photo' => $photoId,
             ]);
 
+            if ($routine) HubLink::create(['kind'=>'routine','owner'=>$post->id,'target'=>$routine]);
             if (($validated['audience']??'Everyone')!=='Everyone') {
                 HubLink::create(['kind'=>'audience','owner'=>$post->id,'target'=>$validated['audience']]);
             }
@@ -588,9 +606,9 @@ class ChatGptHubController extends Controller
             }
             DB::transaction(function () use ($post) {
                 self::clearDiscussion(HubComment::where('post_id',$post->id)->pluck('id'));
-                HubLink::where(['owner'=>$post->id,'kind'=>'audience'])->delete();
+                HubLink::where('owner',$post->id)->whereIn('kind',['audience','routine'])->delete();
                 HubComment::where('post_id', $post->id)->delete();
-                HubLink::whereIn('kind',['heart','bookmark','hide'])->where('target', $post->id)->delete();
+                HubLink::whereIn('kind',['heart','bookmark','hide','less'])->where('target', $post->id)->delete();
                 $post->delete();
             });
 
@@ -624,7 +642,14 @@ class ChatGptHubController extends Controller
 
         if ($op === 'flag') {
             $targetId = (string) $request->input('id', '');
-            $reason = trim((string) $request->input('reason', 'Other'));
+            $reason=$request->validate(['reason'=>'required|string|max:160'])['reason'];
+            $comment=HubComment::find($targetId);
+            if($comment){
+                $this->visiblePost($comment->post_id,$myMember->id);
+                $this->assertVisibleMember($comment->owner,$myMember->id);
+            }else{
+                abort_unless(HubPost::find($targetId)||HubItem::find($targetId),404);
+            }
 
             HubLink::firstOrCreate([
                 'owner' => $myMember->id,
@@ -634,7 +659,7 @@ class ChatGptHubController extends Controller
 
             $report = ModerationReport::create([
                 'reporter_id' => $user->id,
-                'target_type' => HubPost::where('id', $targetId)->exists() ? 'POST' : 'PROGRAM',
+                'target_type' => $comment?'COMMENT':(HubPost::where('id', $targetId)->exists() ? 'POST' : 'PROGRAM'),
                 'target_id' => substr($targetId, 0, 26),
                 'reason' => $reason,
                 'severity' => $reason === 'Abuse' ? 'CRITICAL' : 'ROUTINE',
@@ -647,16 +672,16 @@ class ChatGptHubController extends Controller
         if ($op === 'link') {
             $validated = $request->validate([
                 'id' => ['required', 'string'],
-                'kind' => ['required', Rule::in(['follow', 'heart', 'mute', 'bookmark', 'clap', 'showRank'])],
+                'kind' => ['required', Rule::in(['follow', 'heart', 'mute', 'bookmark', 'clap', 'showRank','less'])],
                 'on' => ['required', 'boolean'],
             ]);
 
             if ($validated['kind']==='showRank') abort_unless($validated['id']===$myMember->id,403);
             if ($validated['on']) {
-                if (in_array($validated['kind'],['heart','bookmark'],true)) {
+                if (in_array($validated['kind'],['heart','bookmark','less'],true)) {
                     $this->visiblePost($validated['id'],$myMember->id);
                 } elseif ($validated['kind']==='clap') {
-                    $comment=HubComment::findOrFail($validated['id']);
+                    $comment=$this->readableComments($myMember->id,$this->excludedMembers($myMember->id))->findOrFail($validated['id']);
                     $this->visiblePost($comment->post_id,$myMember->id);
                     $this->assertVisibleMember($comment->owner,$myMember->id);
                 } elseif ($validated['kind']!=='showRank') {

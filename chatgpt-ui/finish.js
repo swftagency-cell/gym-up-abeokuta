@@ -144,7 +144,8 @@ function settingsPage(){
  const o=profileOptions(),p=prefs()
  return head(I('Settings',15)+'My account','Settings',btn('nav:Dashboard',I('ChartSpline',17)+'Progress','pill'))+
  `<div class="settingsLayout">
- <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · <span id="cloudStatus">'+(pending.length?'Waiting to sync':'Activity synced')+'</span>':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
+ <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · <span id="cloudStatus">'+E(syncLabel())+'</span>':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
+ ${tile('levelSync','RefreshCw','Storage & sync',syncLabel())}
  ${hub.signed?tile('acctHome','ShieldCheck','Privacy & security','Password, devices and profile visibility'):tile('acctData','ShieldCheck','AI & photo permissions')}
  ${tile('xmember','UserRound',hub.me?'Community profile':hub.signed?'Create community profile':'Sign in for community',hub.me?'Manage profile details':'For posting, following and selling')}
  ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Confirm gym visits & review listings'):''}
@@ -197,7 +198,7 @@ function authModal(mode=authMode){
    ${input('Password','password','',isLogin?'required type="password" autocomplete="current-password"':'required type="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"')}
    <label class="opt" style="margin:10px 0"><input type="checkbox" name="remember"><span>Keep me signed in for 14 days<small>Use only on a personal device.</small></span></label>
    ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" required><span>I am 18 or older and accept the Gym Up privacy notice.</span></label>`:''}
-   ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary><p>Gym Up stores your email, profile, workouts, meals, goals and orders to provide your account. Community posts and listings are public. Apple Health imports, body measurements and private profile photos stay in this browser. AI photo analysis is optional and sends your image to Gym Up and Google Gemini. Export your account data in Settings.</p></details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):''}
+   ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary><p>Gym Up stores your email, profile, workouts, meals, goals and orders to provide your account. Community posts and listings are public. Apple Health imports, body measurements and private profile photos stay in this browser. AI photo analysis is optional and sends your image to Gym Up and Google Gemini. Export your account data in Settings.</p></details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):note('Password reset by email is currently unavailable.')}
    ${submit(isLogin?'Sign in':'Create account & start')}
   </form>
   ${hub.showDemoRoster===true?`<div class="demoRoster">
@@ -249,13 +250,17 @@ function openDeskModal(){
    :'Manage incoming member visit bookings for your gym. Private member workouts and calorie logs remain strictly private.')}
   ${tile('brDesk','Building2','Branch approvals & visits','Check claims, manage branches and respond to visits')}
   ${mod?`
+   <details class="deskSection"><summary>Email recovery · ${hub.recoveryAvailable?'Enabled':'Off'}</summary>
+   ${Object.entries(mod.emailChecks||{}).map(([name,ok])=>`<div class="item">${I(ok?'Check':'X',16)}${E(name)}</div>`).join('')}
+   ${note('These checks cover configuration. Verify delivery in a test inbox before inviting members.')}</details>
    <div class="deskSection">
     <h3>Regulated Listings Held in Review (${mod.reviewItems.length})</h3>
     ${mod.reviewItems.length?mod.reviewItems.map(it=>`<div class="item"><div class="symbol">${I('Shield')}</div><div class="grow"><b>${E(it.title)}</b><small>${cash(it.price)} · ${E(it.category)} · Seller: ${E(member(it.owner).name)}</small></div><div class="deskActions">${btn('umod:'+it.id+'_Listed','Approve','miniBtn orange')}${btn('umod:'+it.id+'_Archived','Archive','miniBtn ghost')}</div></div>`).join(''):empty('No listings waiting for review.')}
    </div>
    <div class="deskSection">
     <h3>Open Community Reports (${mod.reports.length})</h3>
-    ${mod.reports.length?mod.reports.map(r=>`<div class="item"><div class="symbol">${I('Flag')}</div><div class="grow"><b>${E(r.reason)}</b><small>${E(r.targetType)} · Reported by ${E(r.reporter)}</small></div><div class="deskActions">${btn('ureport:'+r.id+'_1','Hide content','miniBtn orange')}${btn('ureport:'+r.id+'_0','Dismiss','miniBtn ghost')}</div></div>`).join(''):empty('No open moderation reports.')}
+    ${mod.reports.length?mod.reports.map(r=>`<div class="item"><div class="symbol">${I('Flag')}</div><div class="grow"><b>${E(r.reason)}</b><small>${E(r.targetType)} · Reported by ${E(r.reporter)}</small><p class="copy">${E(r.preview||'Content unavailable')}</p></div><div class="deskActions">${btn('ureport:'+r.id+'_1','Hide content','miniBtn orange')}${btn('ureport:'+r.id+'_0','Dismiss','miniBtn ghost')}</div></div>`).join(''):empty('No open moderation reports.')}
+    ${mod.history?.length?'<details><summary>Recent decisions</summary>'+mod.history.map(r=>note(E(r.target_type)+' · '+E(r.status)+' · '+dateLabel(r.updated_at))).join('')+'</details>':''}
    </div>`:''}`)
 }
 
@@ -290,6 +295,8 @@ function uiAction(a,id){
    closeModal();location.hash='#Today';location.reload()
   });break
  case 'usignout':
+  if(pending.length||state.session)return confirmAction('Sign out on this device?', 'Unfinished sessions and pending changes stay in this browser. Sign in with this account again to continue.','uconfirmedSignout','Sign out')
+ case 'uconfirmedSignout':
   task(async()=>{
    const result=await gymFetch('/api/auth/logout',{method:'POST'})
    if(!result.ok)throw Error('Could not sign out. Please try again.')

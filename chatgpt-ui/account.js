@@ -16,6 +16,7 @@ async function accountHome(){
  (info.mail?tile('acctEmail','Mail','Change email','Confirm your new address with a code'):'')+
  tile('acctPassword','KeyRound','Change password','Signs out other devices')+
  tile('acctSessions','Smartphone','Signed-in devices',labelCount(info.devices.length,'session'))+
+ (hub.me?tile('levelBlocked','Users','Blocked members',String(hub.blocked?.length||0)):'')+
  tile('acctPrivacy','Users','Community visibility',info.private?'Private':hub.me?'Public':'No community profile yet')+
  tile('acctData','ShieldCheck','AI & photo permissions','On this device')+
  tile('export','Download','Download my data','Account and activity as JSON')+
@@ -94,7 +95,7 @@ function accountAction(a,arg){
   const hidden=deviceInfo.private
   return dialog('Community visibility',accountReturn()+accountAlert(hidden?'Private':'Public','Private hides your community profile, posts and replies. Switching back to public reveals them again. Listings, programmes and gym activities have separate visibility. Existing copies may remain.')+
    note('Your personal workout history and food logs are private either way.')+
-   btn('acctVisibility',hidden?'Make profile public':'Make profile private','primary wide'))
+   btn('levelVisibility',hidden?'Make profile public':'Make profile private','primary wide'))
  }
  if(a==='acctVisibility')return task(async()=>{
   await control('privacy',{private:!deviceInfo.private})

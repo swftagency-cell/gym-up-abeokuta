@@ -11,11 +11,13 @@ trait TrainingProgrammes
 {
     private const MOVEMENTS = ['Dumbbell row', 'Bench press', 'Shoulder press', 'Lat pulldown', 'Biceps curl', 'Triceps extension', 'Push-up', 'Reverse fly', 'Goblet squat', 'Reverse lunge', 'Hip thrust', 'Romanian deadlift', 'Calf raise', 'Step-up', 'Warm-up walk', 'Easy jog', 'Brisk walk', 'Steady run', 'Cool-down walk', 'Chair squat', 'Wall push-up', 'Glute bridge', 'Bird dog', 'Standing calf raise', 'Shoulder rolls', 'Cat-cow', 'Seated rotations', 'Hip circles', 'Ankle circles'];
 
-    private function programmes($user, $owner): array
+    private function programmes($user, $owner,$refs=[]): array
     {
         $joins = $user ? DB::table('programme_members')->where('user_id', $user->id)->get()->keyBy('programme_id') : collect();
         $ids = DB::table('training_programmes')->whereNotNull('published')->latest('updated_at')->limit(60)->pluck('id');
-        $rows = DB::table('training_programmes')->whereIn('id', $ids->merge($joins->keys()))
+        $blocked=$this->blockedMembers($owner);
+        $ids=$ids->merge(collect($refs)->map(fn($ref)=>explode(':',$ref)[0]));
+        $rows = DB::table('training_programmes')->whereNotIn('owner',$blocked)->whereIn('id', $ids->merge($joins->keys()))
             ->when($owner, fn ($q) => $q->orWhere('owner', $owner))->latest('updated_at')->get();
         $stats = $owner ? DB::table('programme_members')->whereIn('programme_id', $rows->where('owner', $owner)->pluck('id'))
             ->whereNotNull('snapshot')->selectRaw("programme_id, count(*) as total, sum(case when status='active' then 1 else 0 end) as active, sum(case when status='finished' then 1 else 0 end) as finished, avg(rating) as rating")
@@ -46,6 +48,7 @@ trait TrainingProgrammes
             $action = $v['intent'];
             $id = $v['id'] ?? null;
             $row = $id ? DB::table('training_programmes')->where('id', $id)->lockForUpdate()->first() : null;
+            if ($row && $this->blockedMembers($member?->id)->contains($row->owner)) abort(404);
             if ($id && !$row) abort(404, 'Programme unavailable.');
             if (in_array($action, ['draft','publish','withdraw'], true)) {
                 if (!$member || ($row && $member->id !== $row->owner)) abort(403, 'A creator profile is required.');

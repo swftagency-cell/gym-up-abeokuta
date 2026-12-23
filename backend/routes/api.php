@@ -29,6 +29,7 @@ Route::get('/health', function () {
 });
 
 // ChatGPT UI Hub, Marketplace, Community, Pictures & Personal State Sync
+Route::get('/discussion', [ChatGptHubController::class, 'discussion']);
 Route::get('/feed', [ChatGptHubController::class, 'feed']);
 Route::post('/update', [ChatGptHubController::class, 'update']);
 Route::get('/picture/{id}', [ChatGptHubController::class, 'picture']);
