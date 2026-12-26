@@ -62,8 +62,9 @@ function pgView(id){
  <p>${E(plan.summary||'')}</p><small>${E(kit)}</small>
  ${j?.plan?pgMeter(p)+'<small>'+done+' of '+plan.days.length+' complete · Version '+j.version+(p.version>j.version?' · You kept your original edition':'')+'</small>':''}
  ${controls}
+ ${ccSchedule(plan)}
  ${plan.days.map((d,i)=>`<details ${i===done?'open':''}><summary>${pgTag(pgLabel(plan,i)+(i<done?' · Completed':''))}<b>${E(d.title)}</b> · ${d.mins} min</summary>
- ${d.moves.map((m,k)=>btn('pgFilm:'+id+'.'+i+'.'+k,demoThumb(m.name)+`<span><b>${E(m.name)}</b><small>${pgDose(m)} · ${m.rest}s rest</small><small>${E(m.cue||'')}</small></span>`,'movement filmRow')).join('')}</details>`).join('')}
+ ${d.moves.map((m,k)=>btn('pgFilm:'+id+'.'+i+'.'+k,demoThumb(m.name)+`<span><b>${E(m.name)}</b><small>${pgDose(m)} · ${m.rest}s rest</small><small>${E(m.cue||'')}${m.alternative?' · Or '+E(m.alternative):''}</small></span>`,'movement filmRow')+coachDemo(author.id,m.name)).join('')}</details>`).join('')}
  </section>`)
 }
 function pgBegin(p){
@@ -74,13 +75,16 @@ function pgBegin(p){
   flushProgress()
   return toast('Your previous session is syncing. Try again shortly.')
  }
+ creatorEvent('start',p.id)
  state.session={programmeId:p.id,programmeDay:j.done,dayPlan:structuredClone(d),plan:-1,start:Date.now(),time:0,done:[]}
  save();render();routine(-1,true)
 }
 function pgSwap(s){
  const name=sessionNames(s)[s.active],m=pgMove(name)
  const options=exercises.filter(x=>x.name!==name&&(!s.weekId||weekAllowed(x,s.kit))&&pgTimed(x.name)===pgTimed(name)).sort((a,b)=>Number(b.muscle===m.muscle)-Number(a.muscle===m.muscle))
- dialog('Swap exercise',note('Choose a replacement for this session only. The set count stays the same.')+btn('fitReturn','Keep '+E(name),'pill')+options.map(x=>btn('pgReplace:'+x.id,demoThumb(x.name)+'<span><b>'+E(x.name)+'</b><small>'+E(x.muscle)+' · '+E(x.kit)+'</small></span>','movement filmRow')).join(''))
+ const alt=s.dayPlan.moves[s.active].alternative
+ if(alt)options.sort((a,b)=>Number(b.name===alt)-Number(a.name===alt))
+ dialog('Swap exercise',note('Choose a replacement for this session only. The set count stays the same.')+btn('fitReturn','Keep '+E(name),'pill')+options.map(x=>btn('pgReplace:'+x.id,demoThumb(x.name)+'<span><b>'+E(x.name)+(alt===x.name?' · Coach pick':'')+'</b><small>'+E(x.muscle)+' · '+E(x.kit)+'</small></span>','movement filmRow')).join(''))
 }
 function pgStudio(){
  if(!hub.signed)return uiAction('uauth')
@@ -90,13 +94,14 @@ function pgStudio(){
  const reactions=posts().filter(x=>x.owner===hub.me).reduce((n,x)=>n+(+x.hearts||0)+replies(x.id).length,0)
  const recovery=localRead('programmeDraft',null)
  dialog('Creator Studio',`<div class="pgStudio">${pgTag(E(member(hub.me).name))}
+ <div class="row">${btn('ccPage','Creator profile','pill')}${btn('ccStats',I('TrendingUp',16)+' Insights','pill')}${btn('ccVideos','Coach videos','pill')}</div>
  <div class="pgStats">${[[member(hub.me).followers||0,'Followers'],[sum('active'),'Active enrolments'],[sum('total')?Math.round(100*sum('finished')/sum('total'))+'%':'—','Completion'],[reactions,'Recent reactions & replies']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')}</div>
  ${recovery?btn('pgRecover',I('History',16)+'Continue unsaved draft','pill wide'):''}
  ${btn('pgNew',I('Plus',17)+'New programme','primary wide orange')}
  ${mine.map(p=>`<section>${pgTag((p.live?'Published · v'+p.version:'Private')+(p.draft?' · Draft':''))}
  <h3>${E((p.draft||p.live).title)}</h3>
  <small>${p.stats?.total||0} joined · ${p.stats?.active||0} active · ${p.stats?.finished||0} finished${p.stats?.rating?' · '+Number(p.stats.rating).toFixed(1)+' / 5':''}</small>
- <div class="row">${btn('pgEdit:'+p.id,'Edit','pill')}${p.live?btn('pgOpen:'+p.id,'View','pill')+btn('pgHide:'+p.id,'Unpublish','text'):''}</div></section>`).join('')||note('Start with a session from the library. Duplicate a week to build a longer programme.')}</div>`)
+ <div class="row">${btn('pgEdit:'+p.id,'Edit','pill')}${btn('pgClone:'+p.id,'Duplicate','pill')}${p.live?btn('pgOpen:'+p.id,'View','pill')+btn('pgHide:'+p.id,'Unpublish','text'):''}</div></section>`).join('')||note('Start with a session from the library. Duplicate a week to build a longer programme.')}</div>`)
 }
 let pgEdit
 const pgDefaultMove=name=>({name,sets:pgTimed(name)?1:3,amount:pgTimed(name)?60:10,kg:'',rest:60,cue:''})
@@ -118,18 +123,19 @@ function pgEditor(){
  ${field('Programme name','title',plan.title,'maxlength="52" required placeholder="e.g. Foundations"')}
  ${selector('Level','level',plan.level,['Beginner','Intermediate','Advanced'])}
  <label>Overview<textarea data-pg="summary" maxlength="360" placeholder="Who is this for?">${E(plan.summary||'')}</textarea></label>
- <div class="pgDays">${plan.days.map((day,i)=>btn('pgDay:'+i,pgLabel(plan,i),'pill '+(i===at?'pgOn':''))).join('')}</div>
+ ${ccSchedule(plan)}<div class="pgDays">${plan.days.map((day,i)=>btn('pgDay:'+i,pgLabel(plan,i),'pill '+(i===at?'pgOn':''))).join('')}</div>
  <div class="row">${plan.days.length<48?btn('pgAddDay','+ Day','pill'):''}${last.week<12&&plan.days.length+plan.days.filter(x=>x.week===last.week).length<=48?btn('pgCopy','Copy last week','pill'):''}${plan.days.length>1?btn('pgRemoveDay','Remove day','text'):''}</div>
  <div id="pgSession">${pgTag(pgLabel(plan,at))}<div class="pgPair">${field('Session',prefix+'title',d.title,'maxlength="44" required') }${num('Minutes',prefix+'mins',d.mins,240)}</div>
- <label>Use a session template<select id="pgTemplate"><option value="">Custom session</option>${plans.map((p,i)=>`<option value="${i}">${p[0]} ${p[1]}</option>`).join('')}</select></label></div>
+ ${num('Rest days after session',prefix+'recovery',d.recovery||0,6,0)}<label>Use a session template<select id="pgTemplate"><option value="">Custom session</option>${plans.map((p,i)=>`<option value="${i}">${p[0]} ${p[1]}</option>`).join('')}</select></label></div>
  ${d.moves.map((m,i)=>{
  const path=prefix+'moves.'+i+'.'
- return `<details data-move="${i}"><summary>${E(m.name)}<small>${pgDose(m)}</small></summary>
+ return `<details data-move="${i}"><summary draggable="true" data-grip="${i}">${E(m.name)}<small>${pgDose(m)}</small></summary>
  ${selector('Exercise',path+'name',m.name,exercises.map(x=>x.name).sort())}
  <div class="pgPair">${num('Sets',path+'sets',m.sets,12)}${num(pgTimed(m.name)?'Seconds':'Reps',path+'amount',m.amount,3600)}
  ${weighted(m.name)?field('Target kg',path+'kg',m.kg,'type="number" min="0" max="1500" step="any"'):''}${num('Rest (sec)',path+'rest',m.rest,600,0)}</div>
+ ${selector('Alternative exercise',path+'alternative',m.alternative||'',['',...exercises.map(x=>x.name).filter(n=>n!==m.name&&pgTimed(n)===pgTimed(m.name)).sort()])}
  ${field('Coaching cue',path+'cue',m.cue,'maxlength="140"')}
- <div class="row">${i?btn('pgUp:'+i,'Move up','pill'):''}${d.moves.length>1?btn('pgRemove:'+i,'Remove','text'):''}</div></details>`
+ <div class="row">${i?btn('pgUp:'+i,'Move up','pill'):''}${i<d.moves.length-1?btn('pgDown:'+i,'Move down','pill'):''}${d.moves.length>1?btn('pgRemove:'+i,'Remove','text'):''}</div></details>`
  }).join('')}
  ${d.moves.length<8?btn('pgAdd','+ Add exercise','pill wide'):''}
  <small>Drafts stay private. Published revisions apply to new members only. Published covers are public.</small>
@@ -146,8 +152,9 @@ modal.addEventListener('input',({target:t})=>{
  if(!t.dataset.pg||!pgEdit)return
  const path=t.dataset.pg.split('.'),field=path.pop(),obj=path.reduce((o,k)=>o[k],pgEdit.plan)
  obj[field]=t.type==='number'?(t.value===''&&field==='kg'?'':Number(t.value)):t.value
+ if(['title','recovery'].includes(field))modal.querySelector('.ccSchedule').outerHTML=ccSchedule(pgEdit.plan)
  if(field==='cover'){delete pgEdit.plan.photo;pgEdit.image='';$('.pgCover').innerHTML=pgArt(pgEdit.plan)}
- if(field==='name'){Object.assign(obj,pgDefaultMove(t.value));return pgRedraw(+path.at(-1))}
+ if(field==='name'){delete obj.alternative;Object.assign(obj,pgDefaultMove(t.value));return pgRedraw(+path.at(-1))}
  const summary=t.closest('details')?.querySelector('summary small')
  if(summary)summary.textContent=pgDose(obj)
  pgKeep()
@@ -199,9 +206,14 @@ function programmeAction(a,arg=''){
  case 'pgReplace':{
   const j=s.active,m=s.dayPlan.moves[j]
   if(s.logs[j].some(r=>r.done))return
-  Object.assign(m,{name:exercises[+id].name,kg:'',cue:''})
+  Object.assign(m,{name:exercises[+id].name,kg:'',cue:'',alternative:''})
   s.logs[j].forEach(r=>{r.weight=''})
   save();return routine(-1,true)
+ }
+ case 'pgClone':{
+  const plan=structuredClone(p.draft||p.live)
+  delete plan.photo;plan.title=plan.title.slice(0,45)+' · Copy'
+  pgEdit={at:0,plan};pgKeep();return pgEditor()
  }
  case 'pgRecover':pgEdit=localRead('programmeDraft',null);return pgEditor()
  case 'pgNew':case 'pgEdit':
@@ -212,6 +224,7 @@ function programmeAction(a,arg=''){
  if(!pgEdit)return
  const {plan,at}=pgEdit,days=plan.days,d=days[at],moves=d.moves
  switch(a){
+ case 'pgDown':moves.splice(+id+1,0,moves.splice(+id,1)[0]);return pgRedraw(+id+1)
  case 'pgDay':pgEdit.at=+id;break
  case 'pgAddDay':days.splice(at+1,0,pgDay(0,d.week));pgEdit.at++;break
  case 'pgCopy':{

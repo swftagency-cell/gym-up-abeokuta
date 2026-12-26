@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
-    use TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
+    use CreatorCircles, TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
 
     public function feed(Request $request): JsonResponse
     {
@@ -349,6 +349,8 @@ class ChatGptHubController extends Controller
         return response()->json([
             'backend' => 'laravel-php',
             'branches' => $this->branchFeed($user,$managed),
+            'creatorData'=>$this->creatorData($user,$meId,$privateMembers),
+            'circles'=>$this->circleData($user,$meId,$privateMembers),
             'programmes' => $this->programmes($user, $meId,$routines->values()),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
             'signed' => $signed,
@@ -410,6 +412,8 @@ class ChatGptHubController extends Controller
         if ($op === 'branch') {
             return $this->branchAction($request, $user, $myMember);
         }
+
+        if ($op === 'circle') return $this->circleAction($request,$user,$myMember?->id);
 
         if ($op === 'programme') {
             return $this->changeProgramme($request, $user, $myMember);
