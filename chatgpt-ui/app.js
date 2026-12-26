@@ -49,13 +49,13 @@ const logButton=()=>btn('log',I('Plus',19)+'Log workout','primary','Log workout'
 function home(){
  const hour=date().getHours()
  return head(I('CalendarDays',16)+date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),`Good ${hour<12?'morning':hour<17?'afternoon':'evening'}, ${E(privateName().split(' ')[0])}`,(streak()?btn('streak',I('Flame',23,true)+streak()+'-day streak','streak'):'')+logButton())+
- planToday()+pgToday()+widgetPanel()
+ (todayWidgets().enabled.includes('brief')?'':planToday())+pgToday()+widgetPanel()
 }
 function hero(){
  let [a,b,pic,min,level,moves]=plans[slide]
  const solo=state.session?.plan===slide&&state.session.solo
  if(solo){a=escapeHTML(solo);b='';moves=[solo];pic=plans[slide][2]}
- return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} ${(state.trainingWeek||allProgrammes().some(inProgress))?'Other workouts':"Today's workout"}</div><h2>${a}<br>${b}</h2>
+ return `<div class="heroImg ${pic}">${photo(pic)}</div><div class="heroText"><div class="tag">${I('Zap',16,true)} ${(todayWidgets().enabled.includes('brief')||state.trainingWeek||allProgrammes().some(inProgress))?'Other workouts':"Today's workout"}</div><h2>${a}<br>${b}</h2>
  <div class="meta"><span>${I('Clock3',17)}${solo?'In progress':min+' min'}</span><span>${I('Dumbbell',18)}${moves.length} exercise${solo?'':'s'}</span><span>${I('ChartNoAxesColumn',18)}${level}</span></div>
  <div class="row">${btn(state.session?.plan===slide?'resumeSession':'start:'+slide,I('Play',16,true)+(state.session?.plan===slide?'Resume workout':'Start workout'),'primary orange')}${solo?btn('movement:'+exercises.find(m=>m.name===solo).id,'Watch demo','view'):btn('details:'+slide,'View plan','view')}</div></div>
  <div class="carousel">${plans.map((p,i)=>btn('slide:'+i,'',i===slide?'current':'','Show '+p[0]+' '+p[1])).join('')}</div>
@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('jr'))return jAction(a,arg)
  if(a==='labelMode'||a==='plateMode')return scannerHome(a==='labelMode')
  if(a.startsWith('coach'))return coachAction(a,arg)
  if(a.startsWith('cc'))return ccAction(a,arg)
@@ -166,7 +167,7 @@ function action(a,arg){
  }
  case 'streak':dialog('Your streak',listItem('Flame',streak()+' days','Consecutive days with a workout')+note('Log at least one session on each training day. Take rest days when you need them. Your history and challenge progress will stay here.')+btn('nav:Workouts','View history','primary wide'));break
  case 'profile':personalAction('pGoals');break
- case 'reset':confirmAction('Clear all local data?','This clears local logs, drafts, sample orders and preferences. Your shared profile, posts and real orders will remain.','resetYes','Clear everything');break
+ case 'reset':confirmAction('Clear all local data?','This clears progress photos, measurements, local logs, drafts, sample orders and preferences. Your shared profile, posts and real orders will remain.','resetYes','Clear everything');break
  case 'resetYes':resetDevice();break
  case 'export':{
   if(hub?.signed){window.location.href='/api/account/export';toast('Preparing export…');break}
@@ -216,6 +217,7 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id.startsWith('jr'))return jSubmit(form,f)
  if(form.id==='ccVideo')return task(()=>uploadCoach(f))
  if(['ccPage','ccCreate'].includes(form.id))return ccSubmit(form,f)
  if(form.classList.contains('clubForm'))return clubSubmit(form,f)

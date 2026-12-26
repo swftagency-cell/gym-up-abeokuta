@@ -79,3 +79,29 @@ const spoons=localDescription('two cooking spoons of jollof rice and half a boil
 ok.deepEqual(spoons.rows.map(r=>r.portion),[300,25])
 `)
 console.log('Local multi-food estimates passed')
+run('const sum='+source('app').split('const sum=')[1].split('const bar=')[0])
+run('const inUnit=n=>n,val=String')
+run(source('journal'))
+run(`
+const rows=[0,1,2].map(n=>({day:key(-n),mins:30,setLog:[
+ {exercise:'Dumbbell row',reps:8,kg:10},{exercise:'Dumbbell row',reps:10,kg:9},
+ {exercise:'Calf raise',reps:15},{exercise:'Warm-up walk',seconds:60}
+]}))
+const journalStats=jStats(rows)
+ok.equal(journalStats.volume,510)
+ok.equal(journalStats.mins,90)
+ok.equal(journalStats.days,3)
+ok.equal(journalStats.best.get('Dumbbell row').kg,10)
+ok.equal(journalStats.counts.Calves,3)
+ok.match(jPlateau(rows),/Dumbbell row/)
+ok.equal(jPlateau(rows.slice(1)),'')
+ok.equal(jRange(rows,key(-1)).length,2)
+ok.equal(jIntent('how has my nutrition changed?'),'nutrition')
+ok.equal(jIntent('what muscles have i neglected?'),'balance')
+ok.equal(jIntent('rearrange missed workouts'),'schedule')
+ok.equal(jIdea('meal idea with fish',false).id,3)
+ok.equal(jIdea('breakfast',false).totals.valid,true)
+state.workouts=rows
+ok.deepEqual(Object.keys(jMonth(key().slice(0,7))),['month','sessions','minutes','days','sets','volume'])
+`)
+console.log('Journal records, activity, coaching and report fields passed')

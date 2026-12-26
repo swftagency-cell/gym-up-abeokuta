@@ -40,6 +40,7 @@ function appearanceActions(a,id){
  }
 }
 const widgetTitles={
+ brief:['Sparkle','Daily brief'],
  training:['Dumbbell','Workout'],fuel:['Apple','Nutrition'],activity:['ChartSpline','Activity'],
  challenge:['Trophy','Crew challenge'],gyms:['MapPin','Find a gym'],health:['HeartPulse','Apple Health'],
  discover:['Compass','Community & shop'],shortcuts:['Zap','Quick actions'],recent:['Clock3','Recent workouts']
@@ -86,12 +87,13 @@ function quickWidget(){
 function widgetPanel(){
  const {enabled}=todayWidgets(),rows=[]
  const draw={
+  brief:jBrief,
   training:()=>'<div id="hero">'+hero()+'</div>',fuel:nutrition,
   activity:()=>'<div class="card weekly">'+activity()+'</div>',challenge,gyms:nearby,
   health:()=>todayHealth()||'<section class="card healthSetup"><h2>Apple Health</h2>'+btn('pHealth','Set up','pill')+'</section>',
   discover:homeShop,shortcuts:quickWidget,recent:recentWidget
  }
- const full=k=>['health','discover'].includes(k),large=k=>['training','fuel'].includes(k)
+ const full=k=>['brief','health','discover'].includes(k),large=k=>['training','fuel'].includes(k)
  const queue=enabled.slice()
  while(queue.length){
   const first=queue.shift()

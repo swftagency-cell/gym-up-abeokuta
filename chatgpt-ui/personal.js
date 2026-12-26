@@ -36,14 +36,14 @@ function personalDashboard(){
  <div class="profilePanel">${topography()}<div class="identityCard">${btn('pEdit',privateAvatar(),'portrait','Edit private profile photo')}<div><div class="tag">My progress</div><h1>${E(privateName())}<em>.</em></h1><div class="bioLine">${status.map(E).join(' · ')}</div></div></div>
  ${btn('pEdit',I('Pencil',15)+'Edit profile','pill editMe','Edit personal profile')}
  <div class="myStats">${[[I('Dumbbell',19),weekLogs.length,'Sessions · 7 days'],[I('Clock3',18),min+' min','Training · 7 days'],[I('Flame',19,true),streak()+' '+(streak()===1?'day':'days'),'Current streak']].map(([icon,v,n])=>`<div><strong>${icon}${v}</strong><small>${n}</small></div>`).join('')}</div></div>
- ${myMilestone()}${hub.signed&&state.workouts.length?btn("socialWeek",I("Share2",16)+"Share progress","pill dashShare"):""}<div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
+ ${jPanel()}${myMilestone()}${hub.signed&&state.workouts.length?btn("socialWeek",I("Share2",16)+"Share progress","pill dashShare"):""}<div class="myGrid"><section class="card trends" id="trend">${trend()}</section>
  ${healthPanel()}</div>
  <div class="myGrid secondGrid">
  <section class="card"><div class="between"><h2>My goals</h2>${btn('pGoals',I('SlidersHorizontal',15)+'Edit goals','pill')}</div>
  <div class="goalRows">${[['Weekly sessions',weekLogs.length,state.goal,'','Dumbbell'],['Calories today',sum(todayMeals(),'kcal'),state.cal,'kcal','Utensils'],['Protein today',sum(todayMeals(),'p'),p.p,'g','Beef'],['Steps today',dayData(key()).steps,p.steps,'steps','Footprints']].map(([label,n,t,u,icon],i)=>btn(i===0?'nav:Workouts':i===3?'pHealth':'nav:Nutrition',`<span class="between"><b>${I(icon,17)}${label}</b><small>${val(n)} / ${val(t)} ${u}</small></span>${bar(100*(n||0)/t,['#ff591c','#ff9d36','#568e7c','#242421'][i])}`,'goalRow')).join('')}</div></section>
  <section class="card bodyCard"><div class="between"><h2>Body measurements</h2>${circle('pMeasure','Plus','Log weight')}</div>
  <div class="measurements">${[['Weight',weight.value,p.unit],['Target',inUnit(p.goalWeight),p.unit],['Height',p.height,'cm']].map(([l,n,u])=>`<div><small>${l}</small><strong>${n||'—'} <small>${u}</small></strong></div>`).join('')}</div>
- <div class="between">${btn('pMeasure','Log weight','pill')}${btn('pHistory','Weight history','text')}</div></section></div>
+ ${jWeightTrend()}<div class="between">${btn('pMeasure','Log weight','pill')}${btn('pHistory','Weight history','text')}</div></section></div>
  <section class="accessLinks">${[['xmember','UserRound','Community profile',hub.me?'Edit public details':'Create a public profile'],['nav:Workouts','BookOpen','Training library',library().length+' creator plans'],['xorders','Package','Orders',purchases().length+' purchases'],['xstudio','Store','Seller studio','Listings and sales']].map(([a,i,n,s])=>btn(a,I(i,20)+`<span>${n}<small>${s}</small></span>`+I('ChevronRight',16),'card quick')).join('')}</section>
  ${state.seed?`<p class="demoNote">${I('Info',15)} Includes sample meals and workouts. ${btn('pPrivacy','Manage data','text')}</p>`:''}</div>`
 }

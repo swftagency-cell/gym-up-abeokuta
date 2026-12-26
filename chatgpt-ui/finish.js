@@ -275,7 +275,7 @@ function help(){
 
 function resetDevice(){
  if(pending.length){toast('Sync pending changes before clearing this device.');return}
- clearHealth();clearLocalShop()
+ jClearPhotos();clearHealth();clearLocalShop()
  localStorage.removeItem(deviceKey('programmeDraft'));localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
  if(hub.signed){location.reload();return}
  state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0

@@ -1,0 +1,94 @@
+.jrBrief{display:grid;grid-template-columns:88px minmax(0,1fr) auto auto;gap:16px 24px;align-items:center;padding:22px 26px 16px;border-radius:26px;background:#1d211f;color:#faf9f5}
+.jrBrief button{color:inherit}
+.jrBrief small,.jrBrief span{color:#c4c9c3;font-size:.82rem}
+.jrBrief .jrDial{width:100%;position:relative;display:grid;place-items:center;padding:0}
+.jrDial svg{width:100%;transform:rotate(-90deg);fill:none;stroke:#434944;stroke-width:7px}
+.jrDial .jrArc{stroke:#ff7539;stroke-linecap:round}
+.jrDial span{position:absolute;display:grid}
+.jrDial small{font-size:.66rem}
+.jrDial strong{font-size:1.5rem;color:white;line-height:1.2}
+.jrCopy>small{font-size:.65rem;letter-spacing:.15em;font-weight:800;color:#ffa37b}
+.jrCopy .jrTitle{display:flex;align-items:center;text-align:left;font-size:clamp(1.14rem,2vw,1.56rem);font-weight:800;letter-spacing:-.045em;line-height:1.2;gap:6px;margin:5px 0;padding:0;overflow-wrap:anywhere}
+.jrTitle svg{flex-shrink:0}
+.jrWeek>div,.jrMacros,.jrAsk,.jrRow,.jrLink,.jrCheck,.jrPrompts{display:flex;align-items:center;gap:6px}
+.jrWeek>div{margin-bottom:7px}
+.jrWeek span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font-size:.7rem;font-weight:800;background:#353a36}
+.jrWeek .hit{background:#ff7539;color:#1d211f}
+.jrWeek span:last-child{outline:1px solid #ff9359;outline-offset:2px}
+.jrBrief .jrAsk{background:#ffffff18;border-radius:30px;padding:13px 17px;font-size:.85rem;font-weight:800;justify-content:center}
+.jrBrief .jrAsk svg{color:#ff965c}
+.jrBrief .jrMacros{grid-column:1/-1;justify-content:space-between;width:100%;padding:14px 0 0;border-top:1px solid #ffffff24;font-size:.87rem;text-align:left}
+.jrPanel{margin:18px 0}
+.jrLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.jrLinks .jrLink{padding:18px;gap:13px;text-align:left;border-radius:18px;background:var(--raised);color:var(--ink);transition:background .2s}
+.jrLink svg{color:var(--burnt);flex:none}
+.jrLink small{display:block;font-size:.75rem;color:var(--tone);margin-top:4px}
+.jrLinks .jrLink:hover{background:var(--wash)}
+.jrRow{justify-content:space-between;padding:15px 0;font-size:.9rem}
+.jrRow+.jrRow{border-top:1px solid var(--line)}
+.jrHeat{margin:16px 0}
+.jrHeat>div{max-width:125px}
+.jrHeat svg{stroke:var(--surface);fill:var(--raised)}
+.jrGroups,.jrCompare,.jrFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.jrGroups button{display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;background:var(--raised);font-size:.86rem;color:var(--ink)}
+.jrGroups button.active{background:var(--wash);color:var(--burnt)}
+.jrCompare>div:only-child{grid-column:1/-1}
+.jrCompare select,#jrImage input{width:100%;min-width:0;font-size:.83rem}
+.jrCompare img,#jrCanvas{width:100%;display:block;margin:12px 0;border-radius:16px}
+.jrCompare img{height:clamp(180px,34vh,340px);object-fit:contain;background:#171918}
+.jrChat{display:grid;gap:10px;max-height:34vh;overflow:auto;margin:10px 0 16px}
+.jrQuestion,.jrAnswer{width:fit-content;max-width:94%;border-radius:18px;padding:14px 16px;background:var(--raised);font-size:.92rem;line-height:1.55;overflow-wrap:anywhere}
+.jrQuestion{justify-self:end;background:var(--wash)}
+.jrAnswer .text{display:flex;align-items:center;color:var(--burnt);margin-top:8px;padding:0}
+.jrPrompts{flex-wrap:wrap;margin:14px 0}
+.jrPrompts .pill{font-size:.76rem;padding:9px 12px}
+form label.jrCheck{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:.83rem}
+form .jrCheck input{width:17px;height:17px;accent-color:var(--orange);margin:0;flex:none}
+@media(max-width:900px){
+ .jrBrief{grid-template-columns:74px minmax(0,1fr) auto;gap:12px 15px;padding:18px}
+ .jrWeek{grid-column:1/3;display:flex;gap:12px;align-items:center}
+ .jrWeek>div{margin:0}
+ .jrBrief .jrAsk{grid-column:3;grid-row:1}
+ .jrLinks{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+ .jrBrief{grid-template-columns:71px minmax(0,1fr);gap:16px 14px;border-radius:22px}
+ .jrWeek{grid-column:1/3;justify-content:space-between}
+ .jrWeek small{max-width:94px;font-size:.69rem;text-align:right}
+ .jrWeek span{width:20px;height:20px;font-size:.62rem}
+ .jrWeek>div{gap:4px}
+ .jrBrief .jrAsk{grid-column:2;grid-row:3;justify-self:end;font-size:.76rem;padding:10px 12px;z-index:1}
+ .jrBrief .jrMacros{grid-row:3;display:grid;gap:7px;font-size:.79rem;position:relative;border:0;padding:0}
+ .jrMacros span{font-size:.68rem}
+ .jrBrief .jrMacros:before{content:"";position:absolute;inset:-8px 0 auto;height:1px;background:#ffffff20}
+ .jrLinks .jrLink{display:grid;align-content:start;gap:9px;padding:14px;font-size:.87rem}
+ .jrLink small{font-size:.7rem}
+ .jrPanel h2{font-size:1.11rem}
+ .jrPanel .pill{font-size:.74rem;padding:10px}
+}
+@media(max-width:450px){
+ .jrBrief .jrAsk{grid-column:1/3;grid-row:4;width:100%}
+ .jrWeek small{font-size:.65rem}
+ .jrBrief .jrMacros{display:flex;flex-wrap:wrap;padding-top:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .jrArc{animation:jrSweep .7s var(--ease) both}
+ .jrAnswer{animation:studioIn .23s var(--ease)}
+ @keyframes jrSweep{from{stroke-dasharray:0 100}}
+}
+
+.jrCompare img{height:auto;aspect-ratio:3/4}
+.jrCompare>div:only-child img{max-height:330px}
+.jrChat:not(:has(.jrQuestion)){max-height:none}
+.jrChat:has(.jrQuestion)+.jrPrompts{flex-wrap:nowrap;overflow:auto;padding-bottom:5px}
+.jrPrompts .pill{flex:none}
+@media(min-width:451px) and (max-width:620px){
+ .jrBrief .jrMacros{grid-column:1/3;padding-right:128px}
+}
+@media(max-width:370px){
+ .jrWeek>div{gap:3px}
+ .jrWeek span{width:18px;height:18px}
+ .jrBrief{padding:16px}
+ .jrLinks .jrLink{padding:11px;font-size:.8rem}
+ .jrPanel .between{gap:6px}
+}
