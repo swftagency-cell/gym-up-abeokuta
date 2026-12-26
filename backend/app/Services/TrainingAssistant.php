@@ -14,6 +14,8 @@ class TrainingAssistant
         if (!$key) return [];
         $model=config('gymup.gemini_model') ?: 'gemini-2.5-flash';
         $choices=[
+            'area'=>['Upper body','Lower body','Full body','Core'],
+            'pace'=>['Light','Steady','Recovery'],
             'kit'=>['Bodyweight','Chair','Dumbbells','Gym'],
             'focus'=>['Build strength','Build muscle','Improve endurance','Improve mobility','Stay consistent','General fitness'],
             'place'=>['Home','Gym','Outdoors'],

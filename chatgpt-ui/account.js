@@ -33,7 +33,7 @@ function accountSessions(){
 }
 function accountPermissions(){
  dialog('AI & photo permissions',accountAlert('Your choice, every time','Photos stay on this device unless you select Gemini for a scan. You can disable all Gemini requests here.')+
- toggleOption('localAI','Use local tools only','Disable cloud photo scans, text estimates and Gemini workout suggestions on this device.')+
+ toggleOption('localAI','Use local tools only','Keep photo matching, meal descriptions and coach suggestions on this device. Label reading is off.')+
  note('Manual entry and on-device workout suggestions still work. Barcode lookups use the online catalogue. Sharing an image in a community post is a separate action.')+
  (hub.signed?accountReturn():btn('close','Done','pill wide')))
 }

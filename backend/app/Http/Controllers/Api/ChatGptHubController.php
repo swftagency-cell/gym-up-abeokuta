@@ -254,7 +254,7 @@ class ChatGptHubController extends Controller
                 'c100' => round($f->carbs_g * $factor, 1),
                 'f100' => round($f->fat_g * $factor, 1),
                 'grams' => $g,
-                'servingLabel' => $f->serving_label,
+                'servingLabel' => $f->serving_label, 'aliases'=>$f->local_aliases,
                 'barcode' => $f->barcode,
                 'category' => $f->category,
             ];
