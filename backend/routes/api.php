@@ -32,6 +32,7 @@ Route::get('/health', function () {
 Route::get('/discussion', [ChatGptHubController::class, 'discussion']);
 Route::get('/feed', [ChatGptHubController::class, 'feed']);
 Route::post('/update', [ChatGptHubController::class, 'update']);
+Route::get('/coach-clip/{id}', [ChatGptHubController::class, 'showClip']);
 Route::get('/picture/{id}', [ChatGptHubController::class, 'picture']);
 
 // Identity & Session

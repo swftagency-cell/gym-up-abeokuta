@@ -132,7 +132,7 @@ function menuSheet(){
  modal.classList.add('sheet')
 }
 
-function hasUpdates(){return inboxRows().some(x=>!x.read)}
+function hasUpdates(){return !ccQuiet()&&inboxRows().some(x=>!x.read)}
 function ordersToken(){return allOrders().map(o=>o.id+o.status).join(',')+'-'+(hub.messages||[]).length}
 function showUpdates(){
  inboxTab='All';drawInbox()
@@ -166,6 +166,7 @@ function settingsPage(){
  <label class="landingChoice">Open Gym Up on<select id="landingChoice">${Object.keys(pages).map(x=>`<option value="${x}" ${x===o.start?'selected':''}>${navTitles[x]}</option>`).join('')}</select></label>
  </section>
  <section class="card settingGroup"><h2>In-app notifications</h2>
+ ${toggleOption('quiet','Quiet hours','Hide the unread dot from 9 pm to 7 am on this device. Messages stay in the bell.')}
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
  ${toggleOption('gyms','Gyms','Visits, branch decisions and announcements.')}
  ${toggleOption('community','Community','New followers and replies to your posts.')}
@@ -250,7 +251,7 @@ function openDeskModal(){
    :'Manage incoming member visit bookings for your gym. Private member workouts and calorie logs remain strictly private.')}
   ${tile('brDesk','Building2','Branch approvals & visits','Check claims, manage branches and respond to visits')}
   ${mod?`
-   <details class="deskSection"><summary>Email recovery · ${hub.recoveryAvailable?'Enabled':'Off'}</summary>
+   ${creatorReview()}<details class="deskSection"><summary>Email recovery · ${hub.recoveryAvailable?'Enabled':'Off'}</summary>
    ${Object.entries(mod.emailChecks||{}).map(([name,ok])=>`<div class="item">${I(ok?'Check':'X',16)}${E(name)}</div>`).join('')}
    ${note('These checks cover configuration. Verify delivery in a test inbox before inviting members.')}</details>
    <div class="deskSection">

@@ -24,7 +24,7 @@ class ProgrammeTest extends TestCase
         $read = fn () => $this->getJson('/api/feed')->assertOk()->json('programmes.0');
         $move = ['name'=>'Bench press','sets'=>2,'amount'=>8,'rest'=>45];
         $day = ['title'=>'Push','mins'=>20,'moves'=>[$move]];
-        $plan = ['title'=>'First steps','level'=>'Beginner','cover'=>'upper','days'=>[['week'=>1]+$day,['week'=>2]+$day]];
+        $plan = ['title'=>'First steps','level'=>'Beginner','cover'=>'upper','days'=>[['week'=>1,'recovery'=>2]+$day,['week'=>2]+$day]];
         $id = $change('draft', compact('plan'))->assertOk()->json('id');
         $this->loginAs('femi');
         $this->assertNull($read());
@@ -51,6 +51,7 @@ class ProgrammeTest extends TestCase
             $this->postJson('/api/workouts',$log+['programmeDay'=>$i,'clientIdempotencyKey'=>'pg-day-1'])->assertSuccessful();
         }
         $this->assertSame(1,$read()['mine']['done']);
+        $this->assertSame(now('Africa/Lagos')->addDays(3)->toDateString(),$read()['mine']['date']);
         $this->loginAs('ada');
         $this->assertArrayNotHasKey('mine',$read());
         $plan['days'][1]['title']='Revised';

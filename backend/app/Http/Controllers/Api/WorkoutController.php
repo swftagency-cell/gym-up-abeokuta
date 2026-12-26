@@ -127,7 +127,8 @@ class WorkoutController extends Controller
                 $row = (clone $join)->lockForUpdate()->first();
                 if ($row) {
                     $next = $row->completed + 1;
-                    $join->update(['completed'=>$next,'next_date'=>null,
+                    $recovery=(int)(json_decode($row->snapshot)->days[$next-1]->recovery??0);
+                    $join->update(['completed'=>$next,'next_date'=>$recovery && $next<count(json_decode($row->snapshot)->days)?$performed->copy()->timezone(Lagos::TZ)->addDays(1+$recovery)->toDateString():null,
                         'status'=>$next >= count(json_decode($row->snapshot)->days) ? 'finished' : $row->status]);
                 }
             }

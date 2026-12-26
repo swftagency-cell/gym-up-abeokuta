@@ -286,7 +286,7 @@ function adaptRoutine(day){
   if(!base)continue
   let move={...src}
   if(!weekAllowed(base,gear)){
-   const sub=exercises.find(m=>m.muscle===base.muscle&&weekAllowed(m,gear)&&pgTimed(m.name)===pgTimed(src.name)&&!reserved.has(m.name))
+   const sub=exercises.find(m=>m.name===src.alternative&&weekAllowed(m,gear)&&pgTimed(m.name)===pgTimed(src.name)&&!reserved.has(m.name))||exercises.find(m=>m.muscle===base.muscle&&weekAllowed(m,gear)&&pgTimed(m.name)===pgTimed(src.name)&&!reserved.has(m.name))
    if(!sub){omitted.push(src.name);continue}
    reserved.add(sub.name)
    move={...pgDefaultMove(sub.name),original:src.name,sets:src.sets}
@@ -302,6 +302,7 @@ function beginRoutine(x){
  if(!ref)return toast('Session unavailable')
  const {moves,gear}=adaptRoutine(ref.day)
  if(!moves.length)return
+ creatorEvent('start',ref.p.id)
  state.session={plan:-1,kit:gear,dayPlan:{...structuredClone(ref.day),moves},start:Date.now(),time:0,done:[]}
  save();navigate('Workouts');routine(-1,true)
 }

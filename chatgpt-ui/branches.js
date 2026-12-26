@@ -246,6 +246,7 @@ function inboxRows(){
  const add=(kind,key,icon,title,sub,link)=>{
   if(o[kind])rows.push({kind,key,icon,title,sub,link,read:seen.has(key)})
  }
+ ccNotices(add)
  for(const v of hub.myVisits||[])if(v.status!=='VISITED')add('gyms',v.id+v.day+v.status,'CalendarCheck',v.gymName,branchStatus[v.status]+' · '+pretty(v.day),'gym:'+v.gymId)
  for(const v of hub.incomingVisits||[])if(v.status==='PENDING')add('gyms',v.id+v.day+'desk','CalendarDays',v.gymName,'Visit requested · '+pretty(v.day),'brManage:'+v.gymId)
  for(const c of club().claims||[])add('gyms',c.id+c.status,'Building2',c.name,'Branch request · '+c.status,'brDesk')

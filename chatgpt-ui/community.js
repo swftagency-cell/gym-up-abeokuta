@@ -58,7 +58,7 @@ function community(){
   ['Start the conversation','Tell the community what you’re training for.','xpost','Create a post']
  return head('Discover','Community',refresh()+btn('xpost',I('Plus',18)+'New post','primary tool','New post'))+exploreBar()+warning()+
  `<section class="socialGrid">
- <div class="socialMain">
+ <div class="socialMain">${circleBar()}
  <div class="discoverTools">${btn(me?'xperson:'+me.id:'xmember',me?avatar(me.id):I('CircleUserRound',29),'myFace','My community profile')}
  ${btn('levelPick',I('SlidersHorizontal',16)+E(prefs().experience),'pickTraining','Training experience')}
  ${btn('socialWeek',I('TrendingUp',17)+'Share progress','text')}</div>
@@ -76,8 +76,10 @@ function community(){
 function personPage(id){
  const m=member(id),shop=publicShop(id),mine=own(id),muted=linked('mute',id)
  const recent=visiblePosts().filter(x=>x.owner===id)
- dialog('Profile',`<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
+ if(!muted)creatorEvent('visit',id)
+ dialog('Profile',`${muted?'':creatorBanner(m)}<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
+ ${muted?'':creatorBio(m)}
  ${!mine&&hub.me?btn('levelBlock:'+id,'Block member','text wide')+(followsMe(id)?btn('levelRemove:'+id,'Remove follower','text wide'):''):''}
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}
  ${shop.length&&!muted?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${E(x.category)}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}

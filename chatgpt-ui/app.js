@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('cc'))return ccAction(a,arg)
  if(a.startsWith('level'))return discoverAction(a,arg)
  if(a.startsWith('acct'))return accountAction(a,arg)
  if(a.startsWith('dish'))return dishAction(a,arg)
@@ -213,6 +214,8 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id==='ccVideo')return task(()=>uploadCoach(f))
+ if(['ccPage','ccCreate'].includes(form.id))return ccSubmit(form,f)
  if(form.classList.contains('clubForm'))return clubSubmit(form,f)
  if(form.id==='weekSettings')return previewWeek()
  if(form.id==='accountFields')return task(()=>accountSubmit(form.dataset.intent,f))

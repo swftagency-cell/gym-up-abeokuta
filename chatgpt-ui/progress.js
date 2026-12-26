@@ -145,13 +145,14 @@ async function flushProgress(){
     if(!id)throw Error('Waiting for confirmation')
     const row=state[op.kind].find(e=>e.idem===op.entry.idem)
     if(row)row.serverId=id
-    if(op.entry.programmeId){
+    if(op.entry.programmeId||op.kind==='workouts'&&hub.circles?.some(c=>c.mine)){
      await sync()
      if(appReady&&!modal.open&&['Today','Workouts'].includes(page))render()
     }
     for(const next of pending)if(next.remove&&next.idem===op.entry.idem)next.remove=id
     localStorage.setItem(deviceKey('logs'),JSON.stringify(state))
    }
+   if(op.remove&&op.kind==='workouts'&&hub.circles?.some(c=>c.mine))await sync()
    pending.shift();localStorage.setItem(deviceKey('outbox'),JSON.stringify(pending))
   }
  }catch(e){syncFailure=e.message.startsWith('Sign in')?e.message:'Saved here · Sync pending'}

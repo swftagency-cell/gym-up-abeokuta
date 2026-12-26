@@ -15,12 +15,12 @@ trait TrainingProgrammes
     {
         $joins = $user ? DB::table('programme_members')->where('user_id', $user->id)->get()->keyBy('programme_id') : collect();
         $ids = DB::table('training_programmes')->whereNotNull('published')->latest('updated_at')->limit(60)->pluck('id');
-        $blocked=$this->blockedMembers($owner);
+        $blocked=$this->excludedMembers($owner);
         $ids=$ids->merge(collect($refs)->map(fn($ref)=>explode(':',$ref)[0]));
         $rows = DB::table('training_programmes')->whereNotIn('owner',$blocked)->whereIn('id', $ids->merge($joins->keys()))
             ->when($owner, fn ($q) => $q->orWhere('owner', $owner))->latest('updated_at')->get();
         $stats = $owner ? DB::table('programme_members')->whereIn('programme_id', $rows->where('owner', $owner)->pluck('id'))
-            ->whereNotNull('snapshot')->selectRaw("programme_id, count(*) as total, sum(case when status='active' then 1 else 0 end) as active, sum(case when status='finished' then 1 else 0 end) as finished, avg(rating) as rating")
+            ->selectRaw("programme_id, count(snapshot) as total, sum(case when status='saved' then 1 else 0 end) as saves, sum(case when status='active' then 1 else 0 end) as active, sum(case when status='finished' then 1 else 0 end) as finished, avg(rating) as rating")
             ->groupBy('programme_id')->get()->keyBy('programme_id') : collect();
         return $rows->map(function ($p) use ($owner, $stats, $joins) {
             $j = $joins->get($p->id);
@@ -48,7 +48,7 @@ trait TrainingProgrammes
             $action = $v['intent'];
             $id = $v['id'] ?? null;
             $row = $id ? DB::table('training_programmes')->where('id', $id)->lockForUpdate()->first() : null;
-            if ($row && $this->blockedMembers($member?->id)->contains($row->owner)) abort(404);
+            if ($row && $this->excludedMembers($member?->id)->contains($row->owner)) abort(404);
             if ($id && !$row) abort(404, 'Programme unavailable.');
             if (in_array($action, ['draft','publish','withdraw'], true)) {
                 if (!$member || ($row && $member->id !== $row->owner)) abort(403, 'A creator profile is required.');
@@ -105,12 +105,14 @@ trait TrainingProgrammes
             'plan.photo'=>'nullable|string|max:40',
             'image'=>'nullable|string|max:180000',
             'plan.days'=>'required|array|list|max:48',
-            'plan.days.*'=>'array:week,title,mins,moves',
+            'plan.days.*'=>'array:week,title,mins,moves,recovery',
+            'plan.days.*.recovery'=>'nullable|integer|between:0,6',
             'plan.days.*.week'=>'required|integer|between:1,12',
             'plan.days.*.title'=>'required|string|max:44',
             'plan.days.*.mins'=>'required|integer|between:1,240',
             'plan.days.*.moves'=>'required|array|list|max:8',
-            'plan.days.*.moves.*'=>'array:name,sets,amount,kg,rest,cue',
+            'plan.days.*.moves.*'=>'array:name,sets,amount,kg,rest,cue,alternative',
+            'plan.days.*.moves.*.alternative'=>['nullable',Rule::in(self::MOVEMENTS)],
             'plan.days.*.moves.*.name'=>['required',Rule::in(self::MOVEMENTS)],
             'plan.days.*.moves.*.sets'=>'required|integer|between:1,12',
             'plan.days.*.moves.*.amount'=>'required|integer|between:1,3600',
@@ -127,12 +129,16 @@ trait TrainingProgrammes
         $existing = json_decode($row?->draft ?? $row?->published ?? 'null');
         if (($plan['photo'] ?? null) !== ($existing->photo ?? null)) unset($plan['photo']);
         if ($image = $data['image'] ?? null) {
-            $bytes = base64_decode(explode(',', $image, 2)[1] ?? '', true);
-            $details = $bytes ? @getimagesizefromstring($bytes) : false;
-            if (!$details || !in_array($details['mime'], ['image/webp','image/jpeg'], true)
-                || !str_starts_with($image, 'data:'.$details['mime'].';base64,') || max($details[0],$details[1])>1000) abort(422, 'Invalid cover.');
-            $plan['photo'] = $this->storePictureIfPresent($user->id, $image);
+            $plan['photo'] = $this->programmeCover($user,$image);
         }
         return $plan;
+    }
+
+    private function programmeCover($user,$image) {
+        $bytes = base64_decode(explode(',', $image, 2)[1] ?? '', true);
+        $details = $bytes ? @getimagesizefromstring($bytes) : false;
+        if (!$details || !in_array($details['mime'], ['image/webp','image/jpeg'], true)
+            || !str_starts_with($image, 'data:'.$details['mime'].';base64,') || max($details[0],$details[1])>1000) abort(422, 'Invalid cover.');
+        return $this->storePictureIfPresent($user->id, $image);
     }
 }
