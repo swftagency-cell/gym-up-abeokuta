@@ -124,6 +124,8 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a==='labelMode'||a==='plateMode')return scannerHome(a==='labelMode')
+ if(a.startsWith('coach'))return coachAction(a,arg)
  if(a.startsWith('cc'))return ccAction(a,arg)
  if(a.startsWith('level'))return discoverAction(a,arg)
  if(a.startsWith('acct'))return accountAction(a,arg)
@@ -208,7 +210,7 @@ function action(a,arg){
  default:if(a.startsWith('u')&&a!=='upload')uiAction(a,arg);else if(a.startsWith('x'))hubAction(a,arg);else if(a.startsWith('p'))personalAction(a,arg);else scanAction(a,arg)
  }
 }
-function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.dayPlan?pgCategory(s.dayPlan):s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
+function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s)+(finishedSets(s).length?'<label>How did that feel?<select name="effort"><option value="">Skip feedback</option><option>Easy</option><option>Steady</option><option>Hard</option></select></label><small>Your coach uses this when suggesting future sessions.</small>':''):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.dayPlan?pgCategory(s.dayPlan):s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-do]');if(el)action(...el.dataset.do.split(':'))})
 document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.value;$('.weekly').innerHTML=activity()}})
 document.addEventListener('submit',e=>{
@@ -217,9 +219,11 @@ document.addEventListener('submit',e=>{
  if(form.id==='ccVideo')return task(()=>uploadCoach(f))
  if(['ccPage','ccCreate'].includes(form.id))return ccSubmit(form,f)
  if(form.classList.contains('clubForm'))return clubSubmit(form,f)
+ if(form.id==='coachForm')return coachBuild(f)
  if(form.id==='weekSettings')return previewWeek()
  if(form.id==='accountFields')return task(()=>accountSubmit(form.dataset.intent,f))
  if(form.id==='plateReview')return plateLog(f)
+ if(form.id==='dishEdit')return dishUpdate(Number(id),f)
  if(form.id==='dishForm')return dishPut({name:f.name.trim(),label:'1 serving',portion:1,base:1,grams:false,values:plateKeys.map((_,i)=>Number(f['n'+i]))})
  switch(form.id){
  case 'log':{
@@ -227,7 +231,16 @@ document.addEventListener('submit',e=>{
   if(form.dataset.finish==='true'){
    const s=state.session
    entry.setLog=finishedSets(s)
-   if(s.weekId){entry.weekId=s.weekId;entry.weekIndex=s.weekIndex}
+   if(f.effort&&entry.setLog.length)entry.setLog[0].effort=f.effort
+   delete entry.effort
+   if(s.weekId){
+    entry.weekId=s.weekId;entry.weekIndex=s.weekIndex
+    if(s.coached&&state.trainingWeek?.id===s.weekId){
+     const scheduled=state.trainingWeek.days[s.weekIndex]
+     const {title,mins,reason,moves}=s.dayPlan
+     Object.assign(scheduled,{title,mins,reason,moves:moves.map(({alternative,...move})=>move)})
+    }
+   }
    if(s.programmeId)Object.assign(entry,{programmeId:s.programmeId,programmeDay:s.programmeDay})
   }
   state.workouts.unshift(entry)

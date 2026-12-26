@@ -7,7 +7,7 @@ function weekDefaults(){
  const last=state.trainingWeek?.settings
  if(last)return {...structuredClone(last),level:prefs().experience,focus:prefs().focus}
  const count=Math.min(7,Math.max(1,+state.goal||3))
- return {focus:prefs().focus,level:prefs().experience,place:state.place,kit:state.place==='Gym'?'Gym':'Bodyweight',
+ return {focus:prefs().focus,level:prefs().experience,place:state.place||'Home',kit:state.place==='Gym'?'Gym':'Bodyweight',
   minutes:[15,20,30,45,40][Math.max(0,levels.findIndex(x=>x[0]===prefs().experience))],days:Array.from({length:count},(_,i)=>weekDay(Math.floor(i*7/count)))}
 }
 function recentTraining(){
@@ -15,7 +15,9 @@ function recentTraining(){
 }
 function buildWeek(settings){
  const {minutes,focus,level,kit,days,place}=settings
- const freq={},recent=recentTraining()
+ const freq={},recent=recentTraining(),history=coachHistory()
+ const emphasis=coachGroups[settings.area]
+ const light=settings.pace==='Light'||(!settings.pace&&coachMode()==='Light')
  for(const w of recent)for(const r of w.setLog||[]){
   const group=pgMove(r.exercise)?.muscle
   if(group)freq[group]=(freq[group]||0)+1
@@ -26,7 +28,7 @@ function buildWeek(settings){
  const sessions=[]
  for(let n=0;n<7;n++){
   if(!days.includes(weekDay(n)))continue
-  const reset=focus===focuses[4][0]||lastHard===n-1
+  const reset=focus===focuses[4][0]||lastHard===n-1||(!settings.pace&&n===0&&recent.some(w=>w.day===key()&&w.setLog?.length&&!['Mobility','Recovery'].includes(w.category)))
   const run=!reset&&(focus===focuses[2][0]||(!intense&&!muscle&&(ordinal%3===1||place==='Outdoors'&&ordinal%2===0)))
   const moves=[]
   let title,mins=minutes,reason
@@ -35,13 +37,16 @@ function buildWeek(settings){
    reason=focus===focuses[4][0]?'Work through a comfortable range of motion.':'A lighter day between training sessions.'
    for(const name of plans[4][5])moves.push({...pgDefaultMove(name),amount:Math.floor(mins*6)-10,sets:2,rest:10})
   }else if(run){
-   title=novice?'Brisk walk':skill===4?'Race rhythm':'Walk & run'
+   const easy=novice||light&&ordinal===0
+   title=easy?'Brisk walk':skill===4?'Race rhythm':'Walk & run'
    reason=place==='Home'?'Choose a clear walking space or treadmill.':'Start and finish with a relaxed walk.'
-   const names=novice?['Warm-up walk','Brisk walk','Cool-down walk']:plans[2][5]
+   const names=easy?['Warm-up walk','Brisk walk','Cool-down walk']:plans[2][5]
    const bookend=Math.min(5,Math.floor(mins/4))
    names.forEach((name,i)=>moves.push({...pgDefaultMove(name),amount:(i===0||i===names.length-1?bookend*60:(minutes-2*bookend)*60/(names.length-2)),rest:0}))
   }else{
-   const pool=exercises.filter(m=>!pgTimed(m.name)&&weekAllowed(m,kit)&&!(novice&&['Push-up','Bench press'].includes(m.name)))
+   const available=exercises.filter(m=>!pgTimed(m.name)&&weekAllowed(m,kit)&&!(novice&&['Push-up','Bench press'].includes(m.name)))
+   const priority=available.filter(x=>emphasis?.includes(x.muscle))
+   const pool=priority.length?priority:available
    const round=ordinal%2
    const pick=(muscles,exclude=[])=>pool.filter(m=>muscles.includes(m.muscle)&&!exclude.includes(m.name))
    const lower=pick(['Legs','Glutes'],['Calf raise','Standing calf raise']),upper=pick(['Back','Chest','Shoulders'])
@@ -49,7 +54,7 @@ function buildWeek(settings){
    const groups=round?[upper,lower,accessories,core,pool]:[lower,upper,core,accessories,pool]
    const rest=intense?90:skill===4?75:60, seconds=rest+45
    const total=Math.min([6,10,16,21,20][skill],Math.floor((minutes*60-60)/seconds))
-   const count=Math.min([3,4,5,6,5][skill],Math.max(3,Math.ceil(total/(novice?2:3))))
+   const count=Math.min([3,4,5,6,5][skill],Math.min(pool.length,Math.max(3,Math.ceil(total/(novice?2:3)))))
    const used=new Set(),chosen=new Set()
    for(let i=0;i<count;i++){
     const choices=(groups[i]||pool).filter(x=>!used.has(x.name))
@@ -57,15 +62,26 @@ function buildWeek(settings){
     const m=(choices.length?choices:pool.filter(x=>!used.has(x.name))).sort((a,b)=>score(a)-score(b))[0]
     if(!m)break
     chosen.add(m.muscle);used.add(m.name)
-    const sets=Math.floor(total/count)+(i<total%count?1:0)
+    const sets=Math.min(novice?2:4,Math.floor(total/count)+(i<total%count?1:0))
     moves.push({...pgDefaultMove(m.name),sets,rest,amount:intense?6:muscle?10:novice?8:12})
-    freq[m.muscle]=(freq[m.muscle]||0)+sets
+    const move=moves.at(-1)
+    coachProgress(move,history,ordinal)
+    if(light&&ordinal===0){
+     move.sets=Math.max(1,Math.ceil(sets/2))
+     move.amount=Math.min(move.amount,intense?5:8)
+     move.cue='Lighter session · fewer sets and comfortable reps.'
+    }
+    freq[m.muscle]=(freq[m.muscle]||0)+move.sets
    }
    title=(intense?'Strength':muscle?'Muscle building':'Full body')+' · '+(round?'B':'A')
-   mins=Math.min(minutes,Math.ceil((total*seconds+60)/60))
+   if(priority.length)title=settings.area+' · '+(intense?'Strength':muscle?'Muscle building':'Basics')
+   mins=Math.min(minutes,Math.ceil((moves.reduce((n,x)=>n+x.sets,0)*seconds+60)/60))
    reason=(recent.some(w=>w.setLog?.length)?'Balances muscle groups against the last seven days. ':'')+'Start gently and choose a comfortable load.'
   }
-  if(!reset){lastHard=n;ordinal++}
+  if(!reset){
+   if(light&&ordinal===0)reason='Lighter first session. '+reason
+   lastHard=n;ordinal++
+  }
   reason=['Watch each demonstration before your first set. ','Use the form cues and adjust each set. ','Compare with your previous session. ','Adapt the sets to your current training block. ','Fit this session around your event schedule. '][skill]+reason
   sessions.push({title,mins,moves,reason,date:key(n)})
  }
@@ -139,7 +155,8 @@ async function weekSuggest(){
  }
  if(!field.isConnected||!modal.open||field.value.trim()!==request)return
  const gemini=!!Object.keys(patch||{}).length
- if(!gemini)patch=quickWeek(request)
+ patch={...patch,...quickWeek(request)}
+ delete patch.area;delete patch.pace
  if(patch.place&&patch.place!=='Gym'&&!patch.kit&&old.kit==='Gym')patch.kit='Bodyweight'
  editWeek({...old,...patch},Object.keys(patch).length?(gemini?'Gemini':'On-device')+' suggestions · Review the settings below.':'No matching settings. Choose them below.',request)
 }
@@ -159,6 +176,7 @@ function showWeek(preview=false){
  const d=list.find(x=>x.date===dt.toLocaleDateString('sv-SE'))
  return '<span class="'+(d?.completed?'complete':d?'booked':'')+'">'+weekNames[(dt.getDay()+6)%7]+'<b>'+(d?.completed?'✓':dt.getDate())+'</b></span>'
  }).join('')}</div>
+ ${!preview&&list.some(d=>!d.completed&&d.date<key())?btn('coachCatch',I('CalendarDays',16)+'Reschedule missed sessions','pill wide'):''}
  ${list.map(d=>btn('weekPlanDay:'+d.i,'<span><b>'+E(d.title)+'</b><small>'+pretty(d.date)+' · '+d.mins+' min · '+d.moves.length+' exercises'+(d.completed?' · Done':'')+'</small></span>'+I(d.completed?'Check':'ChevronRight',18),'dishOption')).join('')}
  ${note('Last 7 days · '+r.length+' sessions · '+r.reduce((sum,x)=>sum+Number(x.mins),0)+' min logged')}
  ${preview?note((hub.signed?'Saved to your account.':'Saved on this device.')+(state.trainingWeek?' This replaces your schedule. Logged workouts stay in your history.':''))+btn('weekPlanSave','Use this plan','primary wide orange'):''}
@@ -167,7 +185,7 @@ function showWeek(preview=false){
 function weekDetail(i){
  const w=weekDraft||state.trainingWeek,d=w.days[i]
  const active=state.session
- dialog(E(d.title),btn('weekPlanView',I('ChevronLeft',16)+'My week','text')+note(pretty(d.date)+' · '+d.mins+' min · '+E(w.settings.kit))+note(E(d.reason))+
+ dialog(E(d.title),btn('weekPlanView',I('ChevronLeft',16)+'My week','text')+note(pretty(d.date)+' · '+d.mins+' min · '+E(w.settings.kit))+note(E(d.reason))+(!weekDraft&&!d.completed&&d.date===key()?btn('coachStart','Adjust today’s session','pill wide'):'')+
  d.moves.map((m,j)=>{
  const last=priorRows(m.name).at(-1)
  return btn('weekPlanFilm:'+i+'.'+j,demoThumb(m.name)+'<span><b>'+E(m.name)+'</b><small>'+pgDose(m)+(m.rest?' · '+m.rest+'s rest':'')+'</small>'+(last?'<small>Last set · '+E(setValue(last))+'</small>':'')+'</span>','movement filmRow')
@@ -180,7 +198,7 @@ function plannerAction(a,arg){
  if(a==='weekPlanEdit')return editWeek(weekDraft?.settings)
  if(a==='weekPlanAsk')return task(weekSuggest)
  if(a==='weekPlanView')return showWeek(!!weekDraft)
- if(a==='weekPlanSave'){state.trainingWeek=weekDraft;weekDraft=null;save();render();return showWeek()}
+ if(a==='weekPlanSave'){if(state.session?.weekId)return toast('Finish your active session first');state.trainingWeek=weekDraft;weekDraft=null;save();render();return showWeek()}
  if(a==='weekPlanDay')return weekDetail(i)
  if(a==='weekPlanFilm'){
   const [index,j]=arg.split('.')

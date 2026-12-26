@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
 const ui=path.resolve(__dirname,'../chatgpt-ui')
 const source=file=>fs.readFileSync(path.join(ui,file+'.js'),'utf8')
-const ctx=vm.createContext({modal:{addEventListener(){}},document:{addEventListener(){}},setInterval(){},state:{workouts:[]},prefs:()=>({unit:'kg'}),save(){},mlbs:2.2046226218})
+const ctx=vm.createContext({structuredClone,modal:{addEventListener(){}},document:{addEventListener(){}},setInterval(){},state:{workouts:[]},prefs:()=>({unit:'kg'}),save(){},mlbs:2.2046226218})
 const run=js=>vm.runInContext(js,ctx)
 run(source('app').split('const plans=')[1].split('const fallbackGyms')[0].replace(/^\[/,'const plans=['))
 run('const movementTags='+source('explore').split('const movementTags=')[1].split('const planEquipment')[0])
@@ -12,6 +12,8 @@ run('const date='+source('app').split('const date=')[1].split('const pretty=')[0
 run('const focuses='+source('finish').split('const focuses=')[1].split('const choices=')[0])
 run('const pgMove='+source('programmes').split('const pgMove=')[1].split('const pgDose=')[0])
 run('const pgDefaultMove='+source('programmes').split('const pgDefaultMove=')[1].split('\n')[0])
+run('function pgCategory'+source('programmes').split('function pgCategory')[1].split('function pgGuidance')[0])
+run(source('coach'))
 run(source('planner'))
 run(source('plates'))
 ctx.ok=assert
@@ -38,3 +40,42 @@ r.portion=0
 ok(!plateSum([r]).valid)
 `)
 console.log(run('checks'),'plans checked, portion and macro scaling passed')
+run(`
+const log=(effort,n=0)=>({day:key(-n),setLog:[{exercise:'Wall push-up',reps:10,effort}]})
+const move=()=>({name:'Wall push-up',amount:10,sets:1})
+const easy=move(),hard=move(),same=move()
+coachProgress(easy,[log('Easy'),log('Steady',3)],0)
+coachProgress(hard,[log('Hard')],0)
+coachProgress(same,[log('Easy')],0)
+ok.equal(easy.amount,11)
+ok.equal(hard.amount,9)
+ok.equal(same.amount,10)
+const params={focus:'Build strength',kit:'Dumbbells',level:'Intermediate',minutes:20,days:[weekDay(0)],place:'Home',area:'Upper body'}
+const today=buildWeek(params).days[0]
+ok(today.moves.every(m=>coachGroups['Upper body'].includes(pgMove(m.name).muscle)))
+const schedule={days:[{...today,date:key(-1)},{...today,date:key(1),completed:true}],end:key(5)}
+const result=catchUpWeek(schedule)
+ok.equal(result.days[0].date,key(3))
+ok.equal(schedule.days[0].date,key(-1))
+ok.equal(result.days[1].date,key(1))
+state.workouts=[log('Hard',1)]
+ok.equal(coachMode(),'Light')
+state.workouts=[log('Steady')]
+ok.equal(coachMode(),'Recovery')
+state.workouts=[log('Hard')]
+ok.equal(pgCategory(buildWeek(params).days[0]),'Mobility')
+`)
+console.log('Feedback, recovery, muscle targeting and rescheduling passed')
+run('const foods='+source('scan').split('const foods=')[1].split('const sampleBarcodes')[0])
+run('const norm='+source('explore').split('const norm=')[1].split('const termsMatch')[0])
+run(`
+const hub={foods:[]}
+const local=localDescription('two boiled eggs, 0.25 kg jollof rice, mystery')
+ok.equal(local.rows[0].portion,100)
+ok.equal(local.rows[1].portion,250)
+ok.equal(local.missing[0],'mystery')
+hub.foods.push({name:'Jollof Rice (Party Style)',servingLabel:'1 cooking spoon (~150g)',grams:150,kcal100:160,p100:4,c100:28,f100:5})
+const spoons=localDescription('two cooking spoons of jollof rice and half a boiled egg')
+ok.deepEqual(spoons.rows.map(r=>r.portion),[300,25])
+`)
+console.log('Local multi-food estimates passed')

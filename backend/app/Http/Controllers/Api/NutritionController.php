@@ -51,7 +51,8 @@ class NutritionController extends Controller
 
         // Allow both signed-in members and Guest visitors trying Scan Food on the home screen
         $validated = $request->validate([
-            'imageBase64' => ['nullable', 'string', 'max:6500000'],
+            'label' => ['sometimes','boolean'],
+            'imageBase64' => ['required_if:label,true','nullable', 'string', 'max:6500000'],
             'mimeType' => ['nullable', 'string', 'max:50'],
             'mealHint' => ['nullable', 'string', 'max:240'],
         ]);
@@ -59,7 +60,8 @@ class NutritionController extends Controller
         $result = $scanner->scanPhoto(
             $validated['imageBase64'] ?? null,
             $validated['mimeType'] ?? null,
-            $validated['mealHint'] ?? null
+            $validated['mealHint'] ?? null,
+            $request->boolean('label')
         );
 
         return response()->json($result);

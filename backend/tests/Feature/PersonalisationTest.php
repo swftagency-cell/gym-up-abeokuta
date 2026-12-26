@@ -89,4 +89,55 @@ class PersonalisationTest extends TestCase
         Http::assertSentCount(2);
         Http::assertSent(fn ($r) => $r->hasHeader('x-goog-api-key','AQ.test-studio') && !str_contains($r->url(),'key='));
     }
+
+    public function test_spoons_pieces_fractions_and_uncertain_foods(): void
+    {
+        $this->seed();
+        config(['gymup.gemini_api_key'=>'']);
+        $scan=fn($mealHint)=>$this->postJson('/api/nutrition/scan-photo',compact('mealHint'))->assertOk();
+        $scan('two cooking spoons of jollof rice, two eggs, half a wrap of eba, 1 slice of yam, mystery')
+            ->assertJsonCount(4,'items')->assertJsonPath('items.0.grams',300)
+            ->assertJsonPath('items.1.grams',100)->assertJsonPath('items.3.grams',90)
+            ->assertJsonPath('unmatched.0','mystery');
+        $scan('0.2 kg fried rice, 2 balls of akara, 3 servings of boiled egg')
+            ->assertJsonPath('items.0.grams',200)->assertJsonPath('items.0.name','Nigerian Fried Rice')
+            ->assertJsonPath('items.1.grams',80)->assertJsonPath('items.2.grams',150);
+        $scan('0 eggs, 40 eggs, 8kg jollof rice, 1 ladle of egg')->assertJsonCount(0,'items');
+    }
+
+    public function test_label_requires_complete_values_and_never_guesses_from_hint(): void
+    {
+        $item=['name'=>'Cereal','unitLabel'=>'100 g','grams'=>100,'caloriesKcal'=>351,'carbsG'=>65,'proteinG'=>9,'fatG'=>6];
+        $this->mockGemini(['items'=>[$item]]);
+        $this->postJson('/api/nutrition/scan-photo',['imageBase64'=>'YWJj','label'=>true])
+            ->assertOk()->assertJsonPath('items.0.caloriesKcal',351);
+        Http::assertSent(fn($r)=>str_contains($r->data()['contents'][0]['parts'][0]['text'],'nutrition facts panel'));
+        config(['gymup.gemini_api_key'=>'']);
+        $this->postJson('/api/nutrition/scan-photo',['imageBase64'=>'YWJj','label'=>true,'mealHint'=>'egg'])
+            ->assertOk()->assertJsonPath('mode','NO_MATCH')->assertJsonCount(0,'items');
+        $this->postJson('/api/nutrition/scan-photo',['label'=>true])->assertUnprocessable();
+    }
+
+    public function test_photo_partial_results_and_confidence(): void
+    {
+        $valid=['name'=>'Egg','grams'=>50,'unitLabel'=>'1 egg','certainty'=>'LOW','caloriesKcal'=>78,'proteinG'=>6,'carbsG'=>1,'fatG'=>5];
+        $this->mockGemini(['items'=>[$valid,['grams'=>-5]+$valid,['grams'=>2]+$valid],'unmatched'=>['Stew',42]]);
+        $this->postJson('/api/nutrition/scan-photo',['imageBase64'=>'YWJj'])->assertOk()
+            ->assertJsonCount(1,'items')->assertJsonPath('partial',true)
+            ->assertJsonPath('items.0.certainty','LOW')->assertJsonPath('unmatched',['Stew']);
+    }
+
+    public function test_coach_keeps_effort_private_and_rejects_unknown_values(): void
+    {
+        $this->member();
+        $log=fn($effort)=>$this->postJson('/api/workouts',['title'=>'Rounds','durationMin'=>10,
+            'setLog'=>[['exercise'=>'Bench press','reps'=>6,'effort'=>$effort]]]);
+        $log('Other')->assertUnprocessable();
+        $log('Hard')->assertCreated();
+        $this->getJson('/api/feed')->assertJsonFragment(['effort'=>'Hard']);
+        $this->mockGemini(['area'=>'Upper body','pace'=>'Light','exercises'=>['unknown'],'minutes'=>120]);
+        $this->postJson('/api/update',['op'=>'workout_preferences','request'=>'Light upper body'])
+            ->assertOk()->assertExactJson(['preferences'=>['area'=>'Upper body','pace'=>'Light']]);
+        Http::assertSent(fn($r)=>!str_contains(json_encode($r->data()),'Rounds'));
+    }
 }

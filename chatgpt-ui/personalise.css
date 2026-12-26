@@ -57,3 +57,37 @@
 #weekSettings .fields,.plateStart .fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #weekSettings .fields label{min-width:0}
 @media(max-width:390px){.weekPick label{font-size:.68rem}.portionControls{gap:4px}.portionControls b{font-size:.74rem}.portionControls input{width:56px}.weekBanner>span{max-width:86%}}
+
+/* Session guidance and meal review */
+.coachLine{display:flex;text-align:left;align-items:center;gap:14px;width:100%;background:var(--surface);border:1px solid var(--line);padding:14px 18px;border-radius:20px;margin-bottom:12px}
+.coachLine>svg:first-child{color:var(--burnt);background:var(--wash);border-radius:50%;padding:10px;box-sizing:content-box}
+.coachLine span{flex:1;min-width:0}
+.coachLine b{font-size:1.02rem;letter-spacing:-.03em}
+.coachLine small,.dishAgain small{display:block;line-height:1.5;color:var(--tone);font-weight:500;margin-top:3px;font-size:.8rem;overflow-wrap:anywhere}
+.coachTags,.dishFactors{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:12px 0}
+.coachTags span,.dishFactors button:not(.text){background:var(--raised);padding:7px 11px;border-radius:14px;color:var(--tone);font-size:.78rem;font-weight:700}
+.dishFactors{margin-bottom:0;gap:5px}
+.dishFactors button{min-width:37px;min-height:36px}
+.dishFactors .text{margin-left:auto;font-size:.8rem;color:var(--burnt);padding:0 4px}
+.dishFactors button:not(.text):is(:focus-visible,:active){background:var(--wash);color:var(--burnt)}
+#dishEdit .fields,#coachForm .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#coachForm .fields label,#dishEdit .fields label{min-width:0}
+#coachForm select,#coachForm input,#dishEdit input{width:100%;min-width:0}
+#coachForm .weekAssist label{letter-spacing:-.02em}
+.plateStart .scanTabs{display:flex;margin:0 0 16px;width:100%}
+.scanTabs button{flex:1;min-height:41px;text-align:center;white-space:nowrap}
+.dishAgain{padding:12px 0;border-bottom:1px solid var(--line)}
+.dishAgain summary{cursor:pointer;font-size:.88rem;font-weight:700}
+.dishAgain .pill{margin-top:10px}
+#plateReview .foodPart{padding-top:17px}
+#plateReview .foodPart .pgTag{margin-bottom:4px}
+#plateReview #plateMacros{font-variant-numeric:tabular-nums}
+@media(max-width:360px){.dishFactors button:not(.text){min-width:31px;padding:6px}.dishFactors .text{font-size:.73rem}}
+.coachBar{display:grid;grid-template-columns:85px 1fr 34px;align-items:center;gap:9px;margin:16px 0;font-size:.83rem;text-align:right}
+.coachBar b{text-align:left}.coachBar span,.coachBar i{display:block;height:6px;background:var(--raised);border-radius:7px}.coachBar i{background:var(--orange)}
+#coachForm>.between{gap:8px;flex-wrap:wrap}
+#coachForm .between .text{min-height:34px;font-size:.8rem}
+#match .visionChoice{flex-wrap:nowrap;font-size:.91rem;padding:10px 0;border-bottom:1px solid var(--line);margin:0}
+#match .wide{margin-top:10px}
+#plateReview>.foodPart{margin:0}
+#plateReview{gap:10px}
