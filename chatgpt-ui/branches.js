@@ -276,10 +276,10 @@ function drawInbox(){
  const count=inboxList.filter(x=>!x.read).length
  const filters=['All',...Object.keys(cats).filter(k=>profileOptions()[k])]
  if(!filters.includes(inboxTab))inboxTab='All'
- dialog('Notifications',clubWrap(`<div class="between">${pgTag(count+' unread')}${count?btn('bellAll','Mark all read','text'):''}</div>
+ dialog('Notifications',clubWrap(`<div class="between">${btn('rpSettings',I('Clock3',17)+' Reminders','text')}${count?pgTag(count+' unread'):''}${count?btn('bellAll','Mark all read','text'):''}</div>
  <div class="branchTools">${filters.map(t=>btn('bellFilter:'+t,cats[t]||t,'pill '+(inboxTab===t?'clubOn':''))).join('')}</div>`+
  (inboxList.map((x,i)=>inboxTab==='All'||inboxTab===x.kind?btn('bellItem:'+i,I(x.icon,18)+'<span><b>'+E(x.title)+'</b><small>'+E(x.sub)+'</small></span>'+(x.read?'':'<i aria-label="Unread"></i>'),'clubAlert'):'').join('')||empty('You’re all caught up.'))+
- btn('rpSettings',I('Clock3',16)+'Schedule reminders','pill wide')+btn('nav:Settings','Notification settings','wide text')))
+ btn('nav:Settings','Notification settings','wide text')))
 }
 function inboxAction(a,arg){
  if(a==='bellFilter'){inboxTab=arg;return drawInbox()}

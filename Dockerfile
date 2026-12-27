@@ -43,6 +43,8 @@ COPY backend/ ./
 
 # Stage both UI variants so UI_VARIANT=chatgpt (default) or UI_VARIANT=pilot-v1 works instantly on Render
 COPY chatgpt-ui/ ./ui-variants/chatgpt/
+# Keep each installed public shell coherent when CSS or JS changes.
+RUN cd ui-variants/chatgpt && revision=$(cat index.html *.css *.js | sha256sum | cut -c1-16) && sed -i "s/gymup-shell-10.0/gymup-shell-10.0-$revision/" workout-worker.js
 COPY pilot-v1-ui/ ./ui-variants/pilot-v1/
 COPY chatgpt-ui/ ./public/
 RUN mv ./public/index.html ./public/spa.html \

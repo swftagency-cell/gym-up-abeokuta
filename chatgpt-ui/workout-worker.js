@@ -1,13 +1,13 @@
 // Only cache the public shell and user-selected public exercise demos.
 // Never cache API responses, account state, signed photos or checkout pages.
-const shell='gymup-shell-9.2',videos='gymup-motion-v1'
+const shell='gymup-shell-10.0',videos='gymup-motion-v1'
 const files=[
  ...'ankle barbell-bench-press bent-over-dumbbell-reverse-fly bent-over-dumbbell-row bird bodyweight-glute-bridge bodyweight-standing-calf-raise cat chair dumbbell-goblet-squat hinge hip lat-pull-down lunge press push-up roll rotation run standing-hammer-curl step thrust two-arm-dumbbell-extension walk wall'.split(' ').map(n=>'/demos/'+n+'.jpg'),
  ...'welcome upper lower warm run meal flex squad bands'.split(' ').map(n=>'/images/'+n+'.webp'),
  '/','/gymup.png','/health.svg','/gymup.webmanifest','/mark.svg','/anton.woff2','/manrope.woff2',
- ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal partners mobile recovery'.split(' ').map(n=>'/'+n+'.css'),
- ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal partners mobile recovery health-reader finish'.split(' ').map(n=>'/'+n+'.js')]
-self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
+ ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal partners mobile recovery rhythm'.split(' ').map(n=>'/'+n+'.css'),
+ ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal partners mobile recovery rhythm health-reader finish'.split(' ').map(n=>'/'+n+'.js')]
+self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files.map(path=>new Request(path,{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('gymup-shell-')&&k!==shell)await caches.delete(k)
  await self.clients.claim()
@@ -31,7 +31,7 @@ self.addEventListener('fetch',event=>{
  if(!files.includes(path)&&!/^\/(images\/[\w-]+\.webp|demos\/[\w-]+\.jpg)$/.test(path))return
  event.respondWith((async()=>{
   const cache=await caches.open(shell)
-  if(files.includes(path)&&/\.(jpg|webp)$/.test(path)){
+  if(files.includes(path)&&r.cache!=='reload'){
    const stored=await cache.match(r)
    if(stored)return stored
   }
@@ -49,12 +49,18 @@ self.addEventListener('push',event=>{
  try{kind=event.data?.json()?.kind}catch{}
  const meal=kind==='meal'
  event.waitUntil(self.registration.showNotification('Gym Up',{
-  body:meal?'Ready to log a meal?':'Take a look at your training plan.',
-  tag:meal?'meal':'training',icon:'/gymup.png',data:{page:meal?'Nutrition':'Workouts'}
+  body:kind==='test'?'Your test reminder arrived.':meal?'Ready to log a meal?':'Take a look at your training plan.',
+  tag:kind==='test'?'test':meal?'meal':'training',icon:'/gymup.png',data:{page:meal?'Nutrition':'Workouts'}
  }))
 })
 self.addEventListener('notificationclick',event=>{
  event.notification.close()
  const path=event.notification.data?.page==='Nutrition'?'/#Nutrition':'/#Workouts'
- event.waitUntil(clients.openWindow(path))
+ event.waitUntil((async()=>{
+  const tabs=await clients.matchAll({type:'window'})
+  const tab=tabs.find(c=>new URL(c.url).pathname==='/'&&!c.url.includes('#Recover/'))
+  if(!tab)return clients.openWindow(path)
+  await tab.focus()
+  tab.postMessage({type:'gymup-alert',page:path.slice(2)})
+ })())
 })

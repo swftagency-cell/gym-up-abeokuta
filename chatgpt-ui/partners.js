@@ -176,28 +176,17 @@ const rpTime=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).
 const rpQuiet=(s,t)=>s.quiet&&(s.from<=s.to?t>=s.from&&t<s.to:t>=s.from||t<s.to)
 const rpCheck=(name,checked,text)=>'<label class="jrCheck"><input type="checkbox" name="'+name+'" '+(checked?'checked':'')+'>'+text+'</label>'
 const rpCapable=()=>hub.signed&&window.isSecureContext&&'Notification'in window&&'PushManager'in window&&'serviceWorker'in navigator
-function rpSettings(){
- const s=rpDefaults()
- dialog('Reminders',`<form id="rpSchedule">
- ${rpCheck('work',s.training,'Workout reminder')}${input('Workout time','training',s.training||'08:00','required type="time"')}
- <div class="rpDays">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>`<label><input type="checkbox" name="days" value="${i}" ${s.days.includes(i)?'checked':''}><span>${d}</span></label>`).join('')}</div>
- ${rpCheck('food',s.meal,'Daily meal reminder')}${input('Meal time','meal',s.meal||'13:00','required type="time"')}
- ${rpCheck('quiet',s.quiet,'Quiet hours · Silence push and unread dots')}
- <div class="fields">${input('From','from',s.from,'type="time" required')}${input('Until','to',s.to,'type="time" required')}</div>
- ${bridge()?rpCheck('phone',s.nativeAlerts,'Schedule on this phone'):rpCapable()?rpCheck('push',s.push&&Notification.permission==='granted'&&hub.remindersEnabled,'Also notify this device'):''}
- ${note('Reminders appear in the bell. Logging a workout or meal clears its reminder for the day. Times use '+E(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.')}
- ${note(bridge()?'Phone reminders follow this schedule even after logging. Your phone may delay delivery.':!hub.signed?'Sign in for device notifications.':!rpCapable()?'Push unavailable here. On iPhone, add Gym Up to your Home Screen and open it there.':'Push uses your current session and may be delayed or missed while the server sleeps. Re-enable after signing in again.')}
- ${submit('Save reminders')}</form>`)
-}
 async function rpSave(form,f){
- const s={days:new FormData(form).getAll('days').map(Number),training:f.work?f.training:null,meal:f.food?f.meal:null,quiet:!!f.quiet,from:f.from,to:f.to,zone:Intl.DateTimeFormat().resolvedOptions().timeZone}
+ const s=rhythmValues(form)
+ if(!s.quiet){s.from=form.elements.from.value;s.to=form.elements.to.value}
  if(s.training&&!s.days.length)throw Error('Select a training day.')
  if(s.quiet&&s.from===s.to)throw Error('Choose different quiet hours.')
  if(bridge()){
   s.nativeAlerts=!!(f.phone&&(s.training||s.meal))
   if(s.nativeAlerts&&[s.training,s.meal].some(t=>t&&rpQuiet(s,t)))throw Error('Choose reminder times outside quiet hours.')
-  deviceSend('reminders',{schedule:s.nativeAlerts?s:null})
+  if(!smartPhone())deviceSend('reminders',{schedule:s.nativeAlerts?s:null})
   state.reminders=s
+  syncPhone(true)
   return commit('Reminder schedule saved')
  }
  const push=!!(f.push&&(s.training||s.meal))

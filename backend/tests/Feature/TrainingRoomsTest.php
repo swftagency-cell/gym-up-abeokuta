@@ -107,6 +107,7 @@ class TrainingRoomsTest extends TestCase
     public function test_reminders_are_opt_in_scheduled_and_session_bound(): void
     {
         $this->createMember('Ada');
+        $this->updateHub('reminders', ['intent' => 'test'])->assertUnprocessable();
         $key = $this->updateHub('reminders', ['intent' => 'key'])->assertOk()->json('publicKey');
         $this->assertSame(87, strlen($key));
         $settings = ['training' => '08:00', 'meal' => '22:00', 'zone' => 'Africa/Lagos', 'quiet' => true, 'from' => '21:00', 'to' => '07:00', 'days' => [1]];
@@ -144,6 +145,11 @@ class TrainingRoomsTest extends TestCase
         $client->tick();
         $this->assertCount(1, $client->requests);
         $this->assertTrue($client->requests[0]['request']->hasHeader('Authorization'));
+        $this->app->instance(ReminderService::class, $client);
+        $this->updateHub('reminders', ['intent' => 'test'])->assertOk();
+        $this->updateHub('reminders', ['intent' => 'test'])->assertOk();
+        $this->updateHub('reminders', ['intent' => 'test'])->assertStatus(429);
+        $this->assertCount(3, $client->requests);
         $this->postJson('/api/auth/logout')->assertOk();
         $this->assertDatabaseCount('reminder_devices', 0);
     }

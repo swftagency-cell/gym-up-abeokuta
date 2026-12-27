@@ -215,7 +215,7 @@ function action(a,arg){
  }
 }
 function workoutForm(finish,d=0){let s=state.session;dialog(finish?'Session recap':'Log workout',`<form id="log" data-finish="${finish}">${finish?recapSets(s)+(finishedSets(s).length?'<label>How did that feel?<select name="effort"><option value="">Skip feedback</option><option>Easy</option><option>Steady</option><option>Hard</option></select></label><small>Your coach uses this when suggesting future sessions.</small>':''):''}${input('Workout','title',finish?sessionTitle(s):'','required maxlength="60" placeholder="e.g. Evening run"')}<label>Activity<select name="category">${['Strength','Cardio','Mobility','Group Class','Recovery'].map(c=>'<option '+(finish&&c===(s.dayPlan?pgCategory(s.dayPlan):s.plan===2?'Cardio':s.plan===4?'Mobility':'Strength')?'selected':'')+'>'+c+'</option>').join('')}</select></label>${input('Duration (minutes)','mins',finish?Math.max(1,Math.round(seconds()/60)):30,'required type="number" min="1" max="1440"')}${input('Date','day',key(d),'type="date" max="'+key()+'" required')}${submit('Save workout')}</form>`)}
-document.addEventListener('click',e=>{const el=e.target.closest('[data-do]');if(el)action(...el.dataset.do.split(':'))})
+document.addEventListener('click',e=>{const el=e.target.closest('[data-do]');if(el?.matches('nav [data-do^="nav:"]'))return mobileTab(el.dataset.do.split(':')[1]);if(el)action(...el.dataset.do.split(':'))})
 document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.value;$('.weekly').innerHTML=activity()}})
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id

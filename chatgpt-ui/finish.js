@@ -28,10 +28,10 @@ function openScreen(name){
  if(name==='Workouts'&&location.hash==='#Workouts/programmes')trainFilter.view='Programmes'
  closeModal();page=name;week=0;studio=false
  applyOptions();render();mobileEntrance()
- if(['Marketplace','Community','Creators','Workouts','Today','Discover'].includes(name))refreshSharedPages()
+ if((Date.now()-lastFeedAt>10000||location.hash.includes('/post/'))&&['Marketplace','Community','Creators','Workouts','Today','Discover'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
-  if(!startedNative&&bridge()){startedNative=true;deviceSend('ready')}
+  if(!startedNative&&bridge()){startedNative=true;deviceSend('ready');syncPhone();if(smartPhone())deviceSend('routeReady')}
   openDeepLink();clubLink()
  }
 }
@@ -167,7 +167,7 @@ function settingsPage(){
  <label class="landingChoice">Open Gym Up on<select id="landingChoice">${Object.keys(pages).map(x=>`<option value="${x}" ${x===o.start?'selected':''}>${navTitles[x]}</option>`).join('')}</select></label>
  </section>
  <section class="card settingGroup"><h2>In-app notifications</h2>
- ${tile('rpSettings','Clock3','Schedule reminders','Training, meals, quiet hours and push')}
+ ${tile('rpSettings','Clock3','Schedule reminders',state.reminders?rhythmSummary(rpDefaults()):'Training, meals and quiet hours')}
  ${toggleOption('partners','Training partners','Group messages, invitations and shared sessions.')}
  ${toggleOption('food','Meal reminders','Show scheduled meals in the bell.')}
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
