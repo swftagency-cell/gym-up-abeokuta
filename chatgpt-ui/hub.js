@@ -191,6 +191,12 @@ function listingFields(){
 const replies=id=>(offline?localShop.comments:activeDiscussion?.id===id?activeDiscussion.rows:hub.comments||[]).filter(c=>c.post===id&&!linked('mute',c.owner))
 function openDeepLink(){
  const [,type,id]=location.hash.slice(1).split('/')
+ if(type==='workout'&&page==='Workouts'&&/^\d+$/.test(id)&&plans[id])return routine(+id)
+ if(type==='programme'&&page==='Workouts'&&programme(id))return pgView(id)
+ if(type==='challenge'&&page==='Community'){
+  const found=circles().find(c=>c.id===id)
+  return found?ccDetail(found):toast('Challenge unavailable')
+ }
  if(type==='post'){
   if(post(id))return thread(id,'',true)
   return sync().then(()=>{if(location.hash==='#Community/post/'+id)thread(id,'',true)})

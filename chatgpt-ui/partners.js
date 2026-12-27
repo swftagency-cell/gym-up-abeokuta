@@ -184,15 +184,22 @@ function rpSettings(){
  ${rpCheck('food',s.meal,'Daily meal reminder')}${input('Meal time','meal',s.meal||'13:00','required type="time"')}
  ${rpCheck('quiet',s.quiet,'Quiet hours · Silence push and unread dots')}
  <div class="fields">${input('From','from',s.from,'type="time" required')}${input('Until','to',s.to,'type="time" required')}</div>
- ${rpCapable()?rpCheck('push',s.push&&Notification.permission==='granted'&&hub.remindersEnabled,'Also notify this device'):''}
+ ${bridge()?rpCheck('phone',s.nativeAlerts,'Schedule on this phone'):rpCapable()?rpCheck('push',s.push&&Notification.permission==='granted'&&hub.remindersEnabled,'Also notify this device'):''}
  ${note('Reminders appear in the bell. Logging a workout or meal clears its reminder for the day. Times use '+E(Intl.DateTimeFormat().resolvedOptions().timeZone)+'.')}
- ${note(!hub.signed?'Sign in for device notifications.':!rpCapable()?'Push unavailable here. On iPhone, add Gym Up to your Home Screen and open it there.':'Push uses your current session and may be delayed or missed while the server sleeps. Re-enable after signing in again.')}
+ ${note(bridge()?'Phone reminders follow this schedule even after logging. Your phone may delay delivery.':!hub.signed?'Sign in for device notifications.':!rpCapable()?'Push unavailable here. On iPhone, add Gym Up to your Home Screen and open it there.':'Push uses your current session and may be delayed or missed while the server sleeps. Re-enable after signing in again.')}
  ${submit('Save reminders')}</form>`)
 }
 async function rpSave(form,f){
  const s={days:new FormData(form).getAll('days').map(Number),training:f.work?f.training:null,meal:f.food?f.meal:null,quiet:!!f.quiet,from:f.from,to:f.to,zone:Intl.DateTimeFormat().resolvedOptions().timeZone}
  if(s.training&&!s.days.length)throw Error('Select a training day.')
  if(s.quiet&&s.from===s.to)throw Error('Choose different quiet hours.')
+ if(bridge()){
+  s.nativeAlerts=!!(f.phone&&(s.training||s.meal))
+  if(s.nativeAlerts&&[s.training,s.meal].some(t=>t&&rpQuiet(s,t)))throw Error('Choose reminder times outside quiet hours.')
+  deviceSend('reminders',{schedule:s.nativeAlerts?s:null})
+  state.reminders=s
+  return commit('Reminder schedule saved')
+ }
  const push=!!(f.push&&(s.training||s.meal))
  if(push&&[s.training,s.meal].some(t=>t&&rpQuiet(s,t)))throw Error('Choose reminder times outside quiet hours.')
  if(push){

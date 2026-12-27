@@ -209,28 +209,23 @@ const mobileCheck=()=>state.checkIn?.day===key()?state.checkIn:null
 function mobileSuggest(x){
  const signals=mobileQuestions.filter(([k])=>x[k]===0).map(([,label])=>label.toLowerCase())
  const pace=x.sore===0||signals.length>=3?'Recovery':signals.length?'Light':'Steady'
- return {pace,reason:signals.length?'Based on your '+signals.join(', ')+', consider '+(pace==='Recovery'?'a mobility session or a rest day.':'a lighter session.'):'Your answers suggest a steady session.'}
+ return {pace}
 }
 function mobilePrompt(){
- const x=mobileCheck()
- return btn('mbCheck',I('HeartPulse',18)+'<span>'+(x?'Today · '+coachMode():'How do you feel?')+'</span>'+I('ChevronRight',15),'mbPrompt')
+ return btn('rcReview',I('HeartPulse',18)+'<span>'+(mobileCheck()?readiness().title:'Readiness')+'</span>','mbPrompt')+btn('mbCheck',mobileCheck()?'Edit':'Check in','pill')
 }
 function mobileCheckForm(){
  const x=mobileCheck()
  dialog('Daily check-in',`<form id="mbCheck">
  ${note('For today only. Your answers stay in this browser. You decide whether to adjust your workout.')}
  ${mobileQuestions.map(([k,label,values])=>`<fieldset><legend>${label}</legend><div class="mbChoices">${values.map((v,i)=>`<label><input required type="radio" name="${k}" value="${i}" ${x?.[k]===i?'checked':''}><span>${v}</span></label>`).join('')}</div></fieldset>`).join('')}
+ <div id="rcRegion" ${x?.sore===1?'':'hidden'}>${choose('region','Where do you feel sore?',['No preference','Upper body','Lower body'],x?.region||'No preference')}</div>
  ${submit('Review my day')}</form>${x?btn('mbClear','Remove today’s check-in','text wide'):''}`)
 }
 function mobileResults(f){
  const x={day:key(),...Object.fromEntries(mobileQuestions.map(([k])=>[k,Number(f[k])]))}
- state.checkIn=x;save();render()
- const suggestion=mobileSuggest(x),pace=coachMode()
- dialog('Your day',`<div class="mbSpace">${pgTag('Session suggestion')}<h3>${pace==='Recovery'?'Mobility or rest':pace==='Light'?'Take it light':'Steady effort'}</h3></div>
- ${note(E(suggestion.reason)+(pace!==suggestion.pace?' Recent training suggests a gentler option.':''))}
- ${note('This is a training preference based on your answers and recent logs. No health readings were used. Your saved plan stays unchanged.')}
- ${btn('coachStart',state.session?'Resume workout':'Review session settings','primary wide orange')}
- ${btn('mbCheck','Edit answers','text wide')}`)
+ if(x.sore===1&&['Upper body','Lower body'].includes(f.region))x.region=f.region
+ state.checkIn=x;save();render();reviewReadiness()
 }
 let mobileLock=null,lockPending=false
 function mobileWakeWanted(){

@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="Workouts" android:shortcutShortLabel="@string/train">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="ng.gymup.mobile" android:targetClass="ng.gymup.mobile.MainActivity" android:data="gymup://open/Workouts"/>
+    </shortcut>
+    <shortcut android:shortcutId="Nutrition" android:shortcutShortLabel="@string/food">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="ng.gymup.mobile" android:targetClass="ng.gymup.mobile.MainActivity" android:data="gymup://open/Nutrition"/>
+    </shortcut>
+    <shortcut android:shortcutId="Dashboard" android:shortcutShortLabel="@string/progress">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="ng.gymup.mobile" android:targetClass="ng.gymup.mobile.MainActivity" android:data="gymup://open/Dashboard"/>
+    </shortcut>
+</shortcuts>

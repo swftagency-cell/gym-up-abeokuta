@@ -1,0 +1,1 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="240dp" android:minHeight="56dp" android:initialLayout="@layout/training" android:updatePeriodMillis="0" android:resizeMode="horizontal" android:widgetCategory="home_screen"/>

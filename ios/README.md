@@ -6,7 +6,7 @@ Development project for iOS 16 and later. The app opens the existing Gym Up dash
 
 1. Use a Mac with full Xcode and an installed iOS SDK. Open GymUp.xcodeproj.
 2. In the GymUp target under Signing & Capabilities, choose your Apple Developer team, change the bundle ID to an available identifier for that team and confirm the HealthKit capability and signing profile. The app only requests read access.
-3. Select a physical iPhone with Health data as the destination and run. On the dashboard, open Apple Health and tap Connect Apple Health. Select the metrics you want to allow. Refresh by reopening the app or using Manage connection.
+3. Select a physical iPhone with Health data as the destination and run. In Progress, open Health connections, choose the metrics and tap Allow selected readings. Confirm each permission in the system sheet. Refresh by reopening the app or using Apply and refresh.
 4. Before inviting testers, verify on a device and distribute through a signed build with your own developer account.
 
 ## What to verify on the phone
@@ -21,3 +21,13 @@ Development project for iOS 16 and later. The app opens the existing Gym Up dash
 ## Verification boundary
 
 The Swift source was syntax parsed. Project and entitlement property lists were linted. The web interface was tested with synthetic imports and simulated bridge events. Full compilation, device signing and native HealthKit operation still require Xcode and a test iPhone.
+
+## Phase 9 device checks
+
+- Live access now includes mean daily pulse, asleep minutes and workout counts alongside the original five metrics. The bridge filters by profile and selected fields. Exercise counts are shown separately from Gym Up sessions. Compare a night with awake intervals and overlapping devices with the Health app.
+- Verify the optional readiness switch, removal of access, sign-out, and switching between a guest profile and a signed-in member. Confirm no selected live values appear in account uploads.
+- Test Face ID or the passcode under Settings → App lock. Check launch, background protection, failed authentication and unlock with VoiceOver.
+- Verify barcode capture through Vision, camera permissions and manual barcode fallback. Local notifications require permission. Test training weekdays and daily meals, then turn them off. Signing out should cancel the schedule.
+- Verify the launch screen, icon, privacy text and store metadata on actual iPhones. The current widget is Android-only. The web routes support links to individual workouts, programmes, challenges and profiles. No Apple universal-link domain has been configured.
+
+See [Apple HealthKit access](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data).

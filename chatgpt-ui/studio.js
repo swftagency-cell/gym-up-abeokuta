@@ -143,7 +143,7 @@ function routine(i,running=false){
  if(!running){
   dialog(a+' '+b,photo(img,'cover')+note(min+' minutes · '+level+' · '+moves.length+' exercises')+
    btn(s?.plan===i?'resumeSession':'start:'+i,I('Play',15,true)+(s?.plan===i?s.solo?'Resume exercise':'Resume workout':'Start workout'),'primary wide orange')+
-   mobilePackButton('routine',i)+moves.map((name,j)=>btn('fitPreview:'+i+'.'+j,demoThumb(name)+'<span><b>'+name+'</b><small>'+planDose(i)+'</small></span>','movement filmRow')).join(''))
+   mobilePackButton('routine',i)+btn('rcLink:workout.'+i,I('Link2',15)+'Copy workout link','text wide')+moves.map((name,j)=>btn('fitPreview:'+i+'.'+j,demoThumb(name)+'<span><b>'+name+'</b><small>'+planDose(i)+'</small></span>','movement filmRow')).join(''))
   return
  }
  prepareSets(s)

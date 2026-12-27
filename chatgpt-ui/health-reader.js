@@ -31,6 +31,7 @@ async function dataStream(file){
  throw Error('The ZIP has no export.xml. Select the original Apple Health export or the unzipped XML file.')
 }
 const types={
+ HeartRate:['heart',{'count/min':1,bpm:1}],
  StepCount:['steps',{count:1}],
  ActiveEnergyBurned:['active',{kcal:1,kJ:1/4.184,Cal:1,cal:.001}],
  DistanceWalkingRunning:['distance',{km:1,mi:1.609344,m:.001}],
@@ -42,9 +43,28 @@ async function parse({file,from,to}){
  requireOk(size>0&&size<=3000000000,'Use a non-empty export.xml file under 3 GB.')
  const reader=stream.getReader(),decoder=new TextDecoder(),totals=new Map()
  let partial='',bytes=0,current=0,hash=-1,start=false,end=false,previous=''
+ const sleeps=[],workouts=new Set()
+ const stampMs=s=>Date.parse(s?.replace(' ','T').replace(/ ([+-]\d\d)(\d\d)$/,'$1:$2'))
  function processTag(tag){
  const attrs=Object.create(null)
  for(const m of tag.matchAll(/(\w+)\s*=\s*"([^"]*)"/g))attrs[m[1]]=m[2]
+ if(attrs.type==='HKCategoryTypeIdentifierSleepAnalysis'||tag.startsWith('<Workout ')){
+  const a=stampMs(attrs.startDate),b=stampMs(attrs.endDate)
+  if(!(b>a)||b-a>86400000)return
+  if(attrs.type==='HKCategoryTypeIdentifierSleepAnalysis'){
+   if(!/^HKCategoryValueSleepAnalysisAsleep(Unspecified|Core|Deep|REM)?$/.test(attrs.value))return
+   const day=attrs.endDate.slice(0,10)
+   if(day>=from&&day<=to)sleeps.push({a,b,day})
+  }else{
+   const day=attrs.startDate.slice(0,10),id=a+'-'+b
+   if(day<from||day>to||workouts.has(id))return
+   workouts.add(id)
+   if(!totals.has(day))totals.set(day,{})
+   const row=totals.get(day)
+   row.sessions=(row.sessions||0)+1
+  }
+  return
+ }
  const type=types[attrs.type?.replace(/^HKQuantityTypeIdentifier/,'')]
  if(!Array.isArray(type))return
  const day=attrs.startDate?.slice(0,10)
@@ -56,6 +76,10 @@ async function parse({file,from,to}){
  previous=stamp
  if(!totals.has(day))totals.set(day,{})
  const entry=totals.get(day)
+ if(metric==='heart'){
+  const h=entry.heart??={total:0,n:0}
+  h.total+=v;h.n++;return
+ }
  if(metric==='weight'){if(!entry.weight||attrs.startDate>entry.weight.time)entry.weight={v,time:attrs.startDate};return}
  const perSource=entry[metric]??=new Map()
  perSource.set(source,(perSource.get(source)||0)+v)
@@ -69,13 +93,15 @@ async function parse({file,from,to}){
  if(!start&&/<HealthData(?:\s|>)/.test(text))start=true
  if(text.includes('</HealthData>'))end=true
  let cursor=0
+ const tags=/<(?:Record|Workout)\s/g
  while(true){
- const i=text.indexOf('<Record ',cursor)
+ tags.lastIndex=cursor
+ const i=tags.exec(text)?.index??-1
  if(i<0){partial=text.slice(Math.max(cursor,text.length-32));break}
  const j=text.indexOf('>',i+8)
  if(j<0){partial=text.slice(i);requireOk(partial.length<1048576,'Invalid XML record.');break}
  const tag=text.slice(i,j)
- if(tag.includes('HKQuantityTypeIdentifier'))processTag(tag)
+ if(tag.includes('HKQuantityTypeIdentifier')||tag.includes('HKCategoryTypeIdentifierSleepAnalysis')||tag.startsWith('<Workout '))processTag(tag)
  cursor=j+1
  }
  let pct=Math.floor(bytes/size*100)
@@ -83,11 +109,29 @@ async function parse({file,from,to}){
  }
  requireOk(bytes===size&&(crc===undefined||((hash^-1)>>>0)===crc),'Incomplete or damaged export. Try exporting again.')
  requireOk(start&&end,'Select an Apple Health export.xml or export.zip file.')
+ // Join adjacent sleep stages into episodes and count overlapping device readings once.
+ let episode
+ const addSleep=()=>{
+  if(!episode)return
+  if(!totals.has(episode.day))totals.set(episode.day,{})
+  const row=totals.get(episode.day)
+  row.sleep=(row.sleep||0)+episode.ms
+ }
+ for(const s of sleeps.sort((x,y)=>x.a-y.a)){
+  if(!episode||s.a-episode.b>3600000){addSleep();episode={...s,ms:s.b-s.a}}
+  else if(s.b>episode.b){
+   episode.ms+=s.b-Math.max(episode.b,s.a);episode.b=s.b;episode.day=s.day
+  }
+ }
+ addSleep()
  const days={}
  let multiple=false
  for(const [day,entry] of totals){
  const row=days[day]={}
  for(const [k,v] of Object.entries(entry)){
+ if(k==='sleep'){row[k]=Math.round(v/60000);continue}
+ if(k==='heart'){row[k]=Math.round(v.total/v.n);continue}
+ if(k==='sessions'){row[k]=v;continue}
  if(k==='weight'){row[k]=Math.round(v.v*100)/100;continue}
  if(v.size>1)multiple=true
  const max=Math.max(...v.values())

@@ -38,7 +38,7 @@ function jBrief(){
   title='Room to recover';sub='No session due today · View your week';act='weekPlanView'
  }else{
   const s={...weekDefaults(),...prefs().coachDefaults},light=coachMode()==='Light'
-  title=coachMode()==='Recovery'?'Mobility or rest':light?'A lighter session':s.focus
+  title=light||coachMode()==='Recovery'?readiness().title:s.focus
   sub=s.minutes+' min available · '+s.kit+' · Preview';act='jrPreview'
  }
  const dots=Array.from({length:7},(_,i)=>`<span class="${week.some(w=>w.day===key(i-6))?'hit':''}">${date(i-6).toLocaleDateString('en',{weekday:'narrow'})}</span>`).join('')
@@ -312,7 +312,7 @@ async function jQuestion(form,text){
 function jAction(a,id){
  switch(a){
  case 'jrGoal':return dialog('Daily training target','<form id="jrGoal">'+numField('Minutes','minutes',jGoal(),360)+note('Tracks logged training minutes. Your weekly session goal stays the same.')+submit('Save target')+'</form>')
- case 'jrPreview':return coachBuild({...weekDefaults(),...prefs().coachDefaults,area:prefs().coachDefaults?.area||'Full body',pace:coachMode()})
+ case 'jrPreview':return coachBuild(coachToday())
  case 'jrPlan':weekDraft=null;return weekDetail(+id)
  case 'jrStrength':return jStrength()
  case 'jrLift':return jLift(+id)

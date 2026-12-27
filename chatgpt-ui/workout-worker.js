@@ -1,12 +1,12 @@
 // Only cache the public shell and user-selected public exercise demos.
 // Never cache API responses, account state, signed photos or checkout pages.
-const shell='gymup-shell-9.1',videos='gymup-motion-v1'
+const shell='gymup-shell-9.2',videos='gymup-motion-v1'
 const files=[
  ...'ankle barbell-bench-press bent-over-dumbbell-reverse-fly bent-over-dumbbell-row bird bodyweight-glute-bridge bodyweight-standing-calf-raise cat chair dumbbell-goblet-squat hinge hip lat-pull-down lunge press push-up roll rotation run standing-hammer-curl step thrust two-arm-dumbbell-extension walk wall'.split(' ').map(n=>'/demos/'+n+'.jpg'),
  ...'welcome upper lower warm run meal flex squad bands'.split(' ').map(n=>'/images/'+n+'.webp'),
- '/','/gymup.png','/gymup.webmanifest','/mark.svg','/anton.woff2','/manrope.woff2',
- ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal partners mobile'.split(' ').map(n=>'/'+n+'.css'),
- ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal partners mobile finish'.split(' ').map(n=>'/'+n+'.js')]
+ '/','/gymup.png','/health.svg','/gymup.webmanifest','/mark.svg','/anton.woff2','/manrope.woff2',
+ ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal partners mobile recovery'.split(' ').map(n=>'/'+n+'.css'),
+ ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal partners mobile recovery health-reader finish'.split(' ').map(n=>'/'+n+'.js')]
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('gymup-shell-')&&k!==shell)await caches.delete(k)

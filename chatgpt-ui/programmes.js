@@ -63,6 +63,7 @@ function pgView(id){
  ${j?.plan?pgMeter(p)+'<small>'+done+' of '+plan.days.length+' complete · Version '+j.version+(p.version>j.version?' · You kept your original edition':'')+'</small>':''}
  ${controls}
  ${j?.plan&&j.status==='active'?mobilePackButton('programme',id):''}
+ ${!preview&&p.live?btn('rcLink:programme.'+id,I('Link2',15)+'Copy programme link','text wide'):''}
  ${ccSchedule(plan)}
  ${plan.days.map((d,i)=>`<details ${i===done?'open':''}><summary>${pgTag(pgLabel(plan,i)+(i<done?' · Completed':''))}<b>${E(d.title)}</b> · ${d.mins} min</summary>
  ${d.moves.map((m,k)=>btn('pgFilm:'+id+'.'+i+'.'+k,demoThumb(m.name)+`<span><b>${E(m.name)}</b><small>${pgDose(m)} · ${m.rest}s rest</small><small>${E(m.cue||'')}${m.alternative?' · Or '+E(m.alternative):''}</small></span>`,'movement filmRow')+coachDemo(author.id,m.name)).join('')}</details>`).join('')}
@@ -124,6 +125,7 @@ function pgEditor(){
  ${field('Programme name','title',plan.title,'maxlength="52" required placeholder="e.g. Foundations"')}
  ${selector('Level','level',plan.level,['Beginner','Intermediate','Advanced'])}
  <label>Overview<textarea data-pg="summary" maxlength="360" placeholder="Who is this for?">${E(plan.summary||'')}</textarea></label>
+ ${!preview&&p.live?btn('rcLink:programme.'+id,I('Link2',15)+'Copy programme link','text wide'):''}
  ${ccSchedule(plan)}<div class="pgDays">${plan.days.map((day,i)=>btn('pgDay:'+i,pgLabel(plan,i),'pill '+(i===at?'pgOn':''))).join('')}</div>
  <div class="row">${plan.days.length<48?btn('pgAddDay','+ Day','pill'):''}${last.week<12&&plan.days.length+plan.days.filter(x=>x.week===last.week).length<=48?btn('pgCopy','Copy last week','pill'):''}${plan.days.length>1?btn('pgRemoveDay','Remove day','text'):''}</div>
  <div id="pgSession">${pgTag(pgLabel(plan,at))}<div class="pgPair">${field('Session',prefix+'title',d.title,'maxlength="44" required') }${num('Minutes',prefix+'mins',d.mins,240)}</div>
