@@ -176,6 +176,7 @@ trait GymBranches
                     $members->updateOrInsert($keys,['joined'=>1]);
                     break;
                 case 'leave':
+                    if ($member) DB::table('branch_buddies')->where(['member'=>$member->id,'gym_id'=>$keys['gym_id']])->delete();
                     $mine->update(['joined'=>0,'ranked'=>0]);
                     break;
                 case 'rank':

@@ -75,5 +75,7 @@ chown -R www-data:www-data storage bootstrap/cache database
 export PORT="${PORT:-8080}"
 envsubst '${PORT}' < /etc/nginx/http.d/default.conf.template > /etc/nginx/http.d/default.conf
 
+# Best-effort minute dispatch. Overlapping releases coordinate through last_tick.
+(while sleep 60; do php artisan gymup:reminders --no-interaction || echo 'Reminder dispatch unavailable' >&2; done) &
 php-fpm -D
 exec nginx -g "daemon off;"

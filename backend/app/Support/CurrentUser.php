@@ -117,6 +117,7 @@ class CurrentUser
     {
         DB::table('sessions')->where('user_id',$user->id)->where('id',$sid)
             ->where('payload','like','gymup:%')->update(['payload'=>'revoked']);
+        DB::table('reminder_devices')->where('user_id',$user->id)->where('device',$sid)->delete();
     }
 
     public static function forgetDevices(User $user): void

@@ -21,7 +21,7 @@ function creatorBio(m){
  const work=visiblePosts().filter(x=>x.owner===m.id&&x.progress&&x.photo).slice(0,6)
  return (p.credentials?note(E(p.credentials)+(p.verified?'':' · Self-reported')):'')+
  (p.social?'<a class="ccSocial" href="https://www.instagram.com/'+encodeURIComponent(p.social)+'/" target="_blank" rel="noopener noreferrer">@'+E(p.social)+' ↗</a>':'')+
- (own(m.id)?btn('pgStudio','Creator Studio','pill wide'):followsMe(m.id)?btn('ccNew:'+m.id,'Invite as training partner','pill wide'):'')+
+ (own(m.id)?btn('pgStudio','Creator Studio','pill wide'):followsMe(m.id)?btn('ccNew:'+m.id,'Start a partner challenge','pill wide'):'')+
  (featured?.live&&featured.owner===m.id?'<h3>Featured programme</h3>'+pgCard(featured,true):'')+
  (work.length?'<h3>Progress gallery</h3><div class="ccGallery">'+work.map(x=>btn('xreply:'+x.id,visual(x),'','View progress post')).join('')+'</div>':'')
 }
@@ -61,7 +61,7 @@ function creatorInsights(){
 }
 function circleBar(){
  const active=circles().find(c=>c.mine&&!circleDone(c)&&!circleOver(c))
- return `<div class="ccBar">${btn('ccHome',I('Trophy',17)+'Challenges'+(active?'<small>'+active.mine.score+'/'+active.goal+' days</small>':''),'ccJump')}${btn('pgStudio',I('Layers',16)+'Creator Studio','ccJump')}</div>`
+ return `<div class="ccBar">${btn('rpHome',I('Users',17)+'Partners'+rpBadge(),'ccJump')}${btn('ccHome',I('Trophy',17)+'Challenges'+(active?'<small>'+active.mine.score+'/'+active.goal+' days</small>':''),'ccJump')}${btn('pgStudio',I('Layers',16)+'Creator Studio','ccJump')}</div>`
 }
 function ccDays(){
  const dates=new Set(state.workouts.filter(w=>w.serverId).map(w=>w.day))
@@ -184,10 +184,7 @@ function ccNotices(add){
  if(status==='approved'||status==='declined')add('creator','review'+status,'Check','Creator review',status==='approved'?'Badge approved':'Please review your qualifications','ccPage')
 }
 function ccQuiet(){
- const o=profileOptions()
- if(!o.quiet)return false
- const h=new Date().getHours()
- return h>=21||h<7
+ return rpQuiet(rpDefaults(),rpTime(new Date()))
 }
 let ccDrag=null
 modal.addEventListener('dragstart',e=>{

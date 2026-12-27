@@ -6,7 +6,7 @@ const primaryNav={Today:'Today',Workouts:'Train',Community:'Discover',Nutrition:
 const deviceKey=k=>scope==='guest'&&k==='logs'?'gymup:v1':scope==='guest'&&k==='shop'?'gymup:shop':'gymup:'+scope+':'+k
 const localRead=(k,def)=>{try{return JSON.parse(localStorage.getItem(deviceKey(k))||'null')??def}catch{return def}}
 const isEntry=()=>page==='SignIn'||page==='Setup'
-const profileOptions=()=>({start:'Today',motion:true,training:true,community:true,gyms:true,creator:true,orders:true,...state.options})
+const profileOptions=()=>({start:'Today',motion:true,partners:true,food:true,training:true,community:true,gyms:true,creator:true,orders:true,...state.options})
 function applyOptions(){document.documentElement.classList.toggle('stillUI',!profileOptions().motion)}
 const logo=()=>'<div class="brand"><img src="mark.svg" alt="">GYM UP</div>'
 const goBack=()=>btn('uback',I('ChevronLeft',17)+'Back','text')
@@ -166,7 +166,9 @@ function settingsPage(){
  <label class="landingChoice">Open Gym Up on<select id="landingChoice">${Object.keys(pages).map(x=>`<option value="${x}" ${x===o.start?'selected':''}>${navTitles[x]}</option>`).join('')}</select></label>
  </section>
  <section class="card settingGroup"><h2>In-app notifications</h2>
- ${toggleOption('quiet','Quiet hours','Hide the unread dot from 9 pm to 7 am on this device. Messages stay in the bell.')}
+ ${tile('rpSettings','Clock3','Schedule reminders','Training, meals, quiet hours and push')}
+ ${toggleOption('partners','Training partners','Group messages, invitations and shared sessions.')}
+ ${toggleOption('food','Meal reminders','Show scheduled meals in the bell.')}
  ${toggleOption('training','Training updates','Show workouts and challenges in the bell menu.')}
  ${toggleOption('gyms','Gyms','Visits, branch decisions and announcements.')}
  ${toggleOption('community','Community','New followers and replies to your posts.')}

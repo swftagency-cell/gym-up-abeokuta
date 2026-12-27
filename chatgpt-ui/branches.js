@@ -64,6 +64,7 @@ function branchProfile(g){
  ${(club().posts?.[id]||[]).filter(p=>p.announcement).slice(0,1).map(p=>clubNews(p,id)).join('')}
  ${g.isClosed?note('Temporarily closed'):btn('brCheckIn:'+id,I('QrCode',17)+'Check in at the gym','primary wide orange')}
  <div class="branchTools">${btn('brCrew:'+id,'Gym crew','pill') }${btn('brAttendance:'+id,'Attendance','pill')}${manager(id)?btn('brManage:'+id,'Manage','pill'):''}</div>
+ ${mine.joined?btn('rpGyms','Find training partners','pill wide'):''}
  ${booking}${!g.isClosed?clubSection(hub.signed?'Request a trial visit':'Plan a visit',note(hub.signed?'The front desk will receive your name, date and note.':'Sign in to request a visit. Guest reminders stay on this device.')+`<form id="visit" data-id="${id}">${clubDate(active?b.day:key(1))}${input('Optional note for the desk','note','','maxlength="160"') }${submit(hub.signed?'Send request':'Save reminder')}</form>`):''}
  ${active?btn('unplan:'+id,'Cancel visit','text'):''}
  ${clubSection('Equipment & facilities',listItem('Dumbbell','Equipment',(g.equipment||[]).join(', ')||'Ask the gym')+listItem('Building2','Facilities',(g.amenities||[]).join(', ')||'Ask the gym')+(c.trainers?listItem('Users','Trainers',c.trainers):'')+(c.products?listItem('ShoppingBag','Available here',c.products):''))}
@@ -246,6 +247,7 @@ function inboxRows(){
  const add=(kind,key,icon,title,sub,link)=>{
   if(o[kind])rows.push({kind,key,icon,title,sub,link,read:seen.has(key)})
  }
+ rpNotices(add)
  ccNotices(add)
  for(const v of hub.myVisits||[])if(v.status!=='VISITED')add('gyms',v.id+v.day+v.status,'CalendarCheck',v.gymName,branchStatus[v.status]+' · '+pretty(v.day),'gym:'+v.gymId)
  for(const v of hub.incomingVisits||[])if(v.status==='PENDING')add('gyms',v.id+v.day+'desk','CalendarDays',v.gymName,'Visit requested · '+pretty(v.day),'brManage:'+v.gymId)
@@ -270,14 +272,14 @@ function inboxRows(){
 let inboxList=[],inboxTab='All'
 function drawInbox(){
  inboxList=inboxRows()
- const cats={training:'Training',community:'Community',gyms:'Gyms',creator:'Creator',orders:'Marketplace'}
+ const cats={partners:'Partners',food:'Meals',training:'Training',community:'Community',gyms:'Gyms',creator:'Creator',orders:'Marketplace'}
  const count=inboxList.filter(x=>!x.read).length
  const filters=['All',...Object.keys(cats).filter(k=>profileOptions()[k])]
  if(!filters.includes(inboxTab))inboxTab='All'
  dialog('Notifications',clubWrap(`<div class="between">${pgTag(count+' unread')}${count?btn('bellAll','Mark all read','text'):''}</div>
  <div class="branchTools">${filters.map(t=>btn('bellFilter:'+t,cats[t]||t,'pill '+(inboxTab===t?'clubOn':''))).join('')}</div>`+
  (inboxList.map((x,i)=>inboxTab==='All'||inboxTab===x.kind?btn('bellItem:'+i,I(x.icon,18)+'<span><b>'+E(x.title)+'</b><small>'+E(x.sub)+'</small></span>'+(x.read?'':'<i aria-label="Unread"></i>'),'clubAlert'):'').join('')||empty('You’re all caught up.'))+
- btn('nav:Settings','Notification settings','wide text')))
+ btn('rpSettings',I('Clock3',16)+'Schedule reminders','pill wide')+btn('nav:Settings','Notification settings','wide text')))
 }
 function inboxAction(a,arg){
  if(a==='bellFilter'){inboxTab=arg;return drawInbox()}
