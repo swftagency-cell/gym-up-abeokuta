@@ -241,7 +241,7 @@ function storagePanel(){
  let copy
  try{copy=JSON.parse(localStorage.getItem(deviceKey('previousLibrary')))}catch{}
  dialog('Storage & sync',accountAlert(syncLabel(),pending.length?labelCount(pending.length,'pending change'):'No changes waiting to upload')+
- note('An unfinished workout stays in this browser. To resume offline, keep this tab open. Downloaded videos are device-only.')+
+ note('Workouts in progress and downloaded videos stay in this browser. Keep this tab open or enable offline reopening in the Offline library.')+
  (hub.signed?note('Completed workouts, meals, weekly plans and usual meals sync with your account when connected. Private profile photos and Health imports stay on this device.'):note('Guest activity stays in this browser.'))+
  (pending.length?btn('levelRetry',pending[0].conflict?'Review versions':'Retry sync','primary wide'):'')+
  (copy&&hub.signed&&!pending.length?tile('levelUndo','RefreshCw','Restore previous '+(copy.field==='trainingWeek'?'week':'meal collection'),'From your last conflict on this device'):'')+

@@ -1,0 +1,79 @@
+/* On-device training and compact action sheets */
+.mbTools,.mbPrompt,.mbControls,.mbFilm,.mbStrip{display:flex;align-items:center;gap:9px}
+.mbTools{justify-content:space-between;margin:0 0 12px}
+.mbPrompt{font-size:.9rem;font-weight:720;padding:9px 2px;min-height:44px}
+.mbPrompt svg:first-child{color:var(--burnt)}
+.mbControls{margin:0 0 16px;flex-wrap:wrap;gap:6px}
+.mbControls .pill{font-size:13px;padding:8px 11px;min-height:41px}
+.mbDownload{margin:11px 0}
+.mbSpace,.mbInstall,.mbTransfer{border-radius:19px;padding:20px;background:var(--soft);margin-bottom:14px}
+.mbSpace h3,.mbInstall h3,.mbTransfer h3{margin:8px 0 3px;font-size:1.52rem;letter-spacing:-.04em;line-height:1.2}
+.mbSpace span,.mbInstall small,.mbTransfer p,.mbFilm small{font-size:.81rem;color:var(--tone)}
+.mbInstall{text-align:center}
+.mbInstall img{border-radius:19px;width:74px;box-shadow:0 5px 12px #0001}
+.mbTransfer progress{width:100%;accent-color:var(--orange);height:9px;margin:24px 0 6px}
+#downloadList>h3{margin:24px 0 8px}
+.mbFilm{border-bottom:1px solid var(--line);justify-content:space-between}
+.mbFilm button.movement{border:0;flex:1;min-width:0}
+.mbFilm .round,.mbFilm small{flex:none}
+.mbDay{padding:16px 0;border-bottom:1px solid var(--line)}
+.mbDay small{flex:none}
+.mbStrip{overflow-x:auto;gap:5px;margin-top:12px}
+.mbStrip button,.mbStrip .filmThumb{display:grid;position:relative;place-items:center;width:86px;height:60px;flex:none;border-radius:12px;overflow:hidden}
+.mbStrip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mbStrip svg{position:relative;color:white}
+#mbCheck fieldset{border:0;margin:17px 0;padding:0;min-width:0}
+#mbCheck legend{padding:0;font-weight:750;font-size:.89rem;margin-bottom:7px}
+.mbChoices{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:15px;padding:4px}
+.mbChoices label{position:relative;display:block;margin:0;cursor:pointer}
+.mbChoices input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.mbChoices span{display:grid;place-items:center;min-height:40px;border-radius:12px;font-size:.85rem;color:var(--tone);font-weight:650}
+.mbChoices input:checked+span{background:var(--ink);color:var(--surface)}
+.mbChoices input:focus-visible+span{outline:2px solid var(--orange)}
+dialog.mbGym{width:min(100%,560px);padding:23px}
+.mbGym .setRow{grid-template-columns:32px 1fr 58px;gap:6px}
+.mbGym .loaded .setRow{grid-template-columns:32px 1fr 1fr 58px}
+.mbGym .setRow input{height:55px;font-size:1.23rem;border-radius:15px}
+.mbGym .setTick{width:52px;height:52px}
+.mbGym .setTick svg{width:24px;height:24px}
+.mbGym .restTime{position:sticky;bottom:8px;z-index:3;padding:4px 9px;background:var(--wash);color:var(--burnt);box-shadow:0 5px 19px #0001}
+.mbGym .restTime button,.mbGym .editSets button{min-height:46px}
+.mbGym #timer{font-variant-numeric:tabular-nums;font-size:2.1rem;letter-spacing:-.04em}
+.mbGym .primary{min-height:49px}
+.mbGym .watchSet .filmThumb{width:110px}
+#mbPull{background:var(--ink);color:var(--surface);position:fixed;z-index:55;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);border-radius:25px;padding:11px 19px;font-size:.81rem;font-weight:700;white-space:nowrap}
+.scanFrame video{object-fit:contain;background:#151613}
+@media(max-width:760px){
+ html{overscroll-behavior-y:contain}
+ dialog[open]{margin:auto auto 0;width:min(100%,540px);border-radius:25px 25px 0 0;padding:0 max(20px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));max-height:min(94dvh,var(--mbVisible,94dvh))}
+ dialog[open]>.dialogHead{position:sticky;top:0;z-index:6;background:var(--surface);padding:21px 0 11px;margin:0 0 7px}
+ dialog[open]>.dialogHead:before{content:"";position:absolute;left:calc(50% - 16px);width:32px;top:8px;height:4px;background:var(--line);border-radius:8px}
+ dialog.mbGym[open]{height:100dvh;max-height:var(--mbVisible,100dvh);border-radius:0;padding-top:env(safe-area-inset-top)}
+ .mbGym .dialogHead{padding-top:20px}
+ .mbKeyboard .top nav{visibility:hidden}
+ body input:not([type=checkbox],[type=radio]),body textarea,body select{font-size:max(16px,1em);scroll-margin:85px}
+ .top nav button{min-height:46px}
+}
+@media(max-width:360px){
+ .mbControls .pill{font-size:12px;padding:8px}
+ .mbGym .restTime svg{display:none}
+ .mbTools,.mbPrompt{gap:5px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes mbRise{from{opacity:.45;transform:translateY(32px)}}
+ @keyframes mbSet{from{transform:scale(.84)}65%{transform:scale(1.07)}}
+ html:not(.stillUI) .top nav button.active svg{animation:mbSet .32s var(--ease)}
+ html:not(.stillUI) .mbChoices span{transition:color .2s,background .2s}
+ @media(max-width:760px){html:not(.stillUI) dialog[open]{animation:mbRise .25s var(--ease)}}
+}
+
+.mbLoading{display:grid;place-items:center;padding:32px 0;gap:14px;color:var(--tone);font-size:.86rem}
+.mbLoading:after{content:"";border-radius:16px;width:100%;height:84px;background:var(--soft)}
+.mbLoading svg{width:42px}
+.mbRefreshing #mbPull:before{content:"";display:inline-block;width:20px;height:14px;vertical-align:middle;background:url(/mark.svg) center/contain no-repeat;margin-right:8px}
+[data-theme=dark] .mbGym .logged .setTick svg{color:#203524}
+.mbStrip+.pgTag{margin-top:11px}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.stillUI) .mbLoading:after,html:not(.stillUI) .mbRefreshing #mbPull:before{animation:mbBreathe .78s alternate infinite ease-in-out}
+ @keyframes mbBreathe{from{opacity:.4}to{opacity:1}}
+}

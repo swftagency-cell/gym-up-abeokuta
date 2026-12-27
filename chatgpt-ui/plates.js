@@ -60,7 +60,7 @@ function plateView(){
  <div class="plateSummary"><div>${pgTag(E(p.via))}<div id="plateEnergy"></div></div>${p.image?'<img alt="Your plate" src="'+p.image+'">':''}<small aria-live="polite" id="plateMacros"></small></div>
  ${p.label?note('Compare each number and serving size with the packaging before logging.'):''}
  ${p.undo?btn('dishUndo','Undo re-scan','text wide'):''}
- ${p.image.startsWith('data:image/')&&!p.label&&!profileOptions().localAI?`<details class="dishAgain"><summary>Correct &amp; re-scan</summary>
+ ${p.image.startsWith('data:image/')&&!p.label&&!(mobileDisconnected()||profileOptions().localAI)?`<details class="dishAgain"><summary>Correct &amp; re-scan</summary>
  <label>What should change?<input id="dishCorrection" maxlength="240" placeholder="This is boli, not dodo. Add the fish."></label>
  <small>Send this photo and correction to Gemini through Gym Up. A new estimate replaces your edits. You can undo it.</small>
  ${btn('dishRetry','Re-scan with Gemini','pill wide')}</details>`:''}
@@ -165,17 +165,17 @@ function plateLog(f){
  plateDraft=null;commit(total.kcal+' kcal · Meal logged')
 }
 function scannerHome(label=false){
- labelScan=label&&!profileOptions().localAI
+ labelScan=label&&!(mobileDisconnected()||profileOptions().localAI)
  stopCamera();cloudPhoto=false;plateHint='';plateDraft=null
  dialog('Scan food',`<div class="plateStart">
- ${!profileOptions().localAI?`<div class="segments scanTabs">${btn('plateMode','Meal',labelScan?'':'chosen')}${btn('labelMode','Nutrition label',labelScan?'chosen':'')}</div>`:''}
+ ${!(mobileDisconnected()||profileOptions().localAI)?`<div class="segments scanTabs">${btn('plateMode','Meal',labelScan?'':'chosen')}${btn('labelMode','Nutrition label',labelScan?'chosen':'')}</div>`:''}
  ${labelScan?note('Fill the frame with the nutrition panel. Use clear light and show the serving size.'):('<div class="scanFrame still">'+photo('meal')+'</div>')}
- ${profileOptions().localAI?note('Local tools only · Cloud estimates are off in Settings.'):labelScan?note('Selecting a label photo sends it to Gym Up and Google Gemini for reading. Photos are excluded from your log.'):`<label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use Gemini for this photo<small>Share the photo and any description with Gym Up and Google. Otherwise your photo stays here.</small></span></label>`}
- <div class="fields">${btn('camera',I('Camera',18)+'Camera','primary wide orange')}${btn('upload',I('ImagePlus',18)+'Upload','primary wide')}</div>
+ ${(mobileDisconnected()||profileOptions().localAI)?note(mobileDisconnected()?'Offline · Describe a meal or use saved foods. Photo and label estimates need a connection.':'Local tools only · Cloud estimates are off in Settings.'):labelScan?note('Selecting a label photo sends it to Gym Up and Google Gemini for reading. Photos are excluded from your log.'):`<label class="visionChoice"><input id="cloudPhoto" type="checkbox"><span>Use Gemini for this photo<small>Share the photo and any description with Gym Up and Google. Otherwise your photo stays here.</small></span></label>`}
+ ${mobileDisconnected()?'':`<div class="fields">${btn('camera',I('Camera',18)+'Camera','primary wide orange')}${btn('upload',I('ImagePlus',18)+'Upload','primary wide')}</div>`}
  <input hidden style="display:none" id="upload" type="file" accept="image/*">
  ${labelScan?'':`
  <label>Describe a meal<input id="scanHint" maxlength="240" placeholder="200 g jollof rice, chicken and dodo"></label>
- <small>${profileOptions().localAI?'Matches foods on this device.':'Text estimates send this description to Gym Up and may use Gemini.'}</small>
+ <small>${(mobileDisconnected()||profileOptions().localAI)?'Matches foods on this device.':'Text estimates send this description to Gym Up and may use Gemini.'}</small>
  ${btn('dishText',I('Sparkle',16)+'Estimate from text','pill wide')}`}
  <div class="fields">${btn('barcode',I('ScanBarcode',16)+'Barcode','pill wide')}${btn('dishSaved',I('Bookmark',16)+'Usual meals','pill wide')}</div>
  <div class="fields">${btn('dishBuild','Build a plate','text wide')}${btn('dishSample','Try example','text wide')}</div></div>`)
@@ -231,7 +231,7 @@ function dishUpdate(i,f){
 async function dishRetry(){
  const p=plateDraft,t=$('#dishCorrection'),hint=t.value.trim()
  if(!hint)return t.focus()
- if(!p.image.startsWith('data:image/')||profileOptions().localAI||p.label)return
+ if(!p.image.startsWith('data:image/')||(mobileDisconnected()||profileOptions().localAI)||p.label)return
  const r=await gymFetch('/api/nutrition/scan-photo',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({imageBase64:p.image,mimeType:'image/jpeg',mealHint:hint})}).catch(()=>null)
  const ai=r?.ok?await r.json():null
  if(!t.isConnected||p!==plateDraft)return

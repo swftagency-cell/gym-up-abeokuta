@@ -13,6 +13,7 @@ run('const focuses='+source('finish').split('const focuses=')[1].split('const ch
 run('const pgMove='+source('programmes').split('const pgMove=')[1].split('const pgDose=')[0])
 run('const pgDefaultMove='+source('programmes').split('const pgDefaultMove=')[1].split('\n')[0])
 run('function pgCategory'+source('programmes').split('function pgCategory')[1].split('function pgGuidance')[0])
+run(source('mobile').split('let mobileLock')[0])
 run(source('coach'))
 run(source('planner'))
 run(source('plates'))
@@ -105,3 +106,27 @@ state.workouts=rows
 ok.deepEqual(Object.keys(jMonth(key().slice(0,7))),['month','sessions','minutes','days','sets','volume'])
 `)
 console.log('Journal records, activity, coaching and report fields passed')
+
+run(`
+state.workouts=[]
+const ready={day:key(),sleep:2,energy:2,sore:2,stress:2,drive:2}
+state.checkIn=ready
+ok.equal(coachMode(),'Steady')
+state.checkIn={...ready,energy:0}
+ok.equal(coachMode(),'Light')
+state.checkIn={...ready,sore:0}
+ok.equal(coachMode(),'Recovery')
+state.checkIn={...ready,energy:0,stress:0,sleep:0}
+ok.equal(coachMode(),'Recovery')
+state.checkIn.day=key(-1)
+ok.equal(coachMode(),'Steady')
+state.checkIn=ready
+state.workouts=[{day:key(-1),setLog:[{effort:'Hard'}]}]
+ok.equal(coachMode(),'Light')
+const offlineDays=[0,0,1,3].map(programmeDay=>({entry:{programmeId:'a',programmeDay}}))
+ok.equal(mobileCursor(0,'a',offlineDays),2)
+ok.equal(mobileCursor(1,'a',offlineDays),2)
+ok.equal(mobileCursor(0,'b',offlineDays),0)
+ok.equal(mobileCursor(0,'a',[{remove:'deleted',entry:offlineDays[0].entry}]),0)
+`)
+console.log('Daily effort, previous training, check-in expiry and offline programme progress passed')

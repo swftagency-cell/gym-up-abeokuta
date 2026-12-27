@@ -27,7 +27,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshSha
 function openScreen(name){
  if(name==='Workouts'&&location.hash==='#Workouts/programmes')trainFilter.view='Programmes'
  closeModal();page=name;week=0;studio=false
- applyOptions();render()
+ applyOptions();render();mobileEntrance()
  if(['Marketplace','Community','Creators','Workouts','Today','Discover'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
@@ -61,7 +61,7 @@ function loadDevice(){
  scope=hub.scope||(hub.signed?hub.me||'signed':'guest')
  const serverState=hub.signed&&hub.savedState?hub.savedState:null
  const old=localRead('logs',null)
- state=hub.signed?restoreProgress(old,serverState):(old||initial(false))
+ state=hub.signed?restoreProgress(old,hub.localOnly?old:serverState):(old||initial(false))
  if(!serverState&&old?.seed&&!old.personal&&!old.onboarded&&old.name==='Tobi'&&old.goal===5&&old.cal===2400&&old.workouts?.length===9&&old.meals?.length===3){
   const fixture=initial(true)
   const shift=(Date.parse(old.start)-Date.parse(fixture.start))/86400000
@@ -85,9 +85,10 @@ function loadDevice(){
 }
 
 async function launch(){
- await sync();restoreActiveTab();loadDevice()
+ await sync();restoreActiveTab();mobileCatalogue();loadDevice()
+ if(state.checkIn?.day!==key())delete state.checkIn
  appReady=true;document.body.classList.remove('booting');finishSplash()
- if(hub.signed){save();flushProgress()}
+ if(hub.signed){mobileReconcile();save();flushProgress()}
  if(location.hash.startsWith('#Recover/')){
   const [,token,mail]=location.hash.split('/')
   replaceRoute('SignIn');openScreen('SignIn')
@@ -175,7 +176,9 @@ function settingsPage(){
  ${toggleOption('creator','Creator','Programme enrolments, ratings and completions.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
  <section class="card settingGroup"><h2>Data & offline</h2>
- ${tile('acctOffline','Download','Offline workouts','Saved demos, data saver and sync')}
+ ${tile('mbInstall','Smartphone','Gym Up on your device',installed()?'Using app view':'Add to Home Screen')}
+ ${tile('acctOffline','Download','Offline library','Plans, demos, data saver and sync')}
+ ${navigator.vibrate?toggleOption('haptic','Vibration','A short pulse when you complete a set.') : ''}
  ${hub.signed?tile('acctRefresh','RefreshCw','Sync now','Send changes and load your latest account data'):''}</section>
  <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Workouts, meals, preferences and orders':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
  </div>`
@@ -277,8 +280,10 @@ function help(){
 
 function resetDevice(){
  if(pending.length){toast('Sync pending changes before clearing this device.');return}
+ if(mobilePass()?.scope===scope)localStorage.removeItem(mobilePassKey)
+ sessionStorage.removeItem('gymup:active')
  jClearPhotos();clearHealth();clearLocalShop()
- localStorage.removeItem(deviceKey('programmeDraft'));localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
+ localStorage.removeItem(deviceKey('filmPaths'));localStorage.removeItem(deviceKey('programmeDraft'));localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
  if(hub.signed){location.reload();return}
  state=initial(false);state.name='Athlete';slide=0;series='mins';period=7;pickedDay=0
  destination='';flowReturn='';draft=null;startSurvey()

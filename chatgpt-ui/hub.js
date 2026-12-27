@@ -75,6 +75,7 @@ async function sync(){
    if(typeof mergeBackendFoods==='function'&&data.foods)mergeBackendFoods(data.foods)
    if(appReady&&hub.scope&&hub.scope!==data.scope){location.reload();return}
    hub=data;offline=false
+   mobileCatalogue(data);mobileReconcile()
   }
  }catch{if(ticket===requestNo)offline=true}
  loaded=true

@@ -48,6 +48,8 @@ class CurrentUser
                 DB::table('sessions')->where('id', $sid)->update(['last_activity'=>time()]);
             }
             $request->attributes->set('gymDevice', $sid);
+            $request->attributes->set('gymUntil', $payload['expires']);
+            $request->attributes->set('gymRemember', $payload['remember'] ?? false);
             return $member;
         }
 
@@ -71,6 +73,7 @@ class CurrentUser
         self::track($user, $sid, $expires->timestamp, request());
         $token = SessionToken::sign([
             'device' => $sid,
+            'remember' => $remember,
             'userId' => $user->id,
             'version' => (int) $user->session_version,
             'expires' => $expires->timestamp,

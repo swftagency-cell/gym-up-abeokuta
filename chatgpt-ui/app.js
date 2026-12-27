@@ -4,7 +4,7 @@ const I=(n,size=20,fill=false)=>`<svg width="${size}" height="${size}" viewBox="
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]))
 const btn=(a,c,cl='',label='')=>`<button type="button" data-do="${a}" class="${cl}" ${label?'aria-label="'+label+'"':''}>${c}</button>`
 const circle=(a,icon,label,cl='')=>btn(a,I(icon),'round '+cl,label)
-const photo=(name,cl='')=>`<img alt="" class="${cl}" src="images/${name}.webp">`
+const photo=(name,cl='')=>`<img ${state?.options?.dataSaver?'loading="lazy" decoding="async"':''} alt="" class="${cl}" src="images/${name}.webp">`
 const number=n=>Number(n||0).toLocaleString('en-US')
 const pages={Today:'LayoutGrid',Workouts:'Dumbbell',Nutrition:'Apple',Dashboard:'ChartSpline',Discover:'Compass',Community:'Users',Creators:'Users',Marketplace:'ShoppingBag'}
 const plans=[
@@ -30,7 +30,7 @@ function initial(sample=true){return {name:'Tobi',cal:2400,goal:5,seed:sample,jo
 let state=initial(false), page='Today',slide=state.session?.plan||0, week=0,gymFilter='All',displaySaved=false
 let toastTimer
 function toast(t){$('#toast').textContent=t;$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),2800)}
-function dialog(title,body){releaseMark();modal.classList.remove('sheet');modal.innerHTML=`<div class="dialogHead"><h2 id="modalTitle">${title}</h2>${circle('close','X','Close')}</div>${body}`;if(!modal.open)modal.showModal();modal.scrollTop=0;refreshMark()}
+function dialog(title,body){releaseMark();modal.classList.remove('sheet','mbGym');queueMicrotask(mobileWake);modal.innerHTML=`<div class="dialogHead"><h2 id="modalTitle">${title}</h2>${circle('close','X','Close')}</div>${body}`;if(!modal.open)modal.showModal();modal.scrollTop=0;refreshMark()}
 function closeModal(){releaseMark();modal.classList.remove("sheet");stopImport();modal.close();modal.innerHTML='';stopCamera()}
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()})
 modal.addEventListener('click',e=>{if(e.target===modal){const b=modal.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)closeModal()}})
@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('mb'))return mobileAction(a,arg).catch(failHub)
  if(a.startsWith('rp'))return rpAction(a,arg)
  if(a.startsWith('jr'))return jAction(a,arg)
  if(a==='labelMode'||a==='plateMode')return scannerHome(a==='labelMode')
@@ -218,6 +219,7 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id==='mbCheck')return mobileResults(f)
  if(form.id.startsWith('rp'))return rpSubmit(form,f,id)
  if(form.id.startsWith('jr'))return jSubmit(form,f)
  if(form.id==='ccVideo')return task(()=>uploadCoach(f))
@@ -245,7 +247,11 @@ document.addEventListener('submit',e=>{
      Object.assign(scheduled,{title,mins,reason,moves:moves.map(({alternative,...move})=>move)})
     }
    }
-   if(s.programmeId)Object.assign(entry,{programmeId:s.programmeId,programmeDay:s.programmeDay})
+   if(s.programmeId){
+    Object.assign(entry,{programmeId:s.programmeId,programmeDay:s.programmeDay})
+    const pack=packList().find(p=>p.kind==='programme'&&p.id===s.programmeId)
+    if(pack&&pack.done===s.programmeDay)pack.done++
+   }
   }
   state.workouts.unshift(entry)
   if(form.dataset.finish==='true')state.session=null
