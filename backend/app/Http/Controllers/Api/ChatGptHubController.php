@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
-    use CreatorCircles, TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
+    use TrainingRooms, CreatorCircles, TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
 
     public function feed(Request $request): JsonResponse
     {
@@ -323,6 +323,7 @@ class ChatGptHubController extends Controller
                             'id' => $r->id,
                             'targetType' => $r->target_type,
                             'preview'=>match($r->target_type){
+                                'ROOM'=>DB::table('room_notes')->where('id',$r->target_id)->value('body'),
                                 'COMMENT'=>HubComment::find($r->target_id)?->body,
                                 'POST'=>HubPost::find($r->target_id)?->body,
                                 default=>HubItem::find($r->target_id)?->title,
@@ -350,6 +351,8 @@ class ChatGptHubController extends Controller
             'backend' => 'laravel-php',
             'branches' => $this->branchFeed($user,$managed),
             'creatorData'=>$this->creatorData($user,$meId,$privateMembers),
+            'remindersEnabled'=>$signed && DB::table('reminder_devices')->where(['device'=>$request->attributes->get('gymDevice'),'user_id'=>$user->id])->exists(),
+            'partners'=>$this->privateRooms($user,$meId,$privateMembers),
             'circles'=>$this->circleData($user,$meId,$privateMembers),
             'programmes' => $this->programmes($user, $meId,$routines->values()),
             'scope' => $signed ? 'user_'.$user->id : 'guest',
@@ -413,6 +416,8 @@ class ChatGptHubController extends Controller
             return $this->branchAction($request, $user, $myMember);
         }
 
+        if ($op === 'room') return $this->roomAction($request,$user,$myMember?->id);
+        if ($op === 'reminders') return app(\App\Services\ReminderService::class)->manage($request,$user);
         if ($op === 'circle') return $this->circleAction($request,$user,$myMember?->id);
 
         if ($op === 'programme') {
@@ -554,7 +559,9 @@ class ChatGptHubController extends Controller
                 'status' => $hide ? 'RESOLVED' : 'DISMISSED',
                 'resolution_note' => $hide ? 'Hidden by operator' : 'Reviewed and kept',
             ]);
-            if ($hide && $report->target_type!=='COMMENT') {
+            if ($hide && $report->target_type==='ROOM') {
+                DB::table('room_notes')->where('id',$report->target_id)->update(['hidden'=>1]);
+            } elseif ($hide && $report->target_type!=='COMMENT') {
                 HubPost::where('id', $report->target_id)->update(['is_hidden' => true]);
                 HubItem::where('id', $report->target_id)->update(['status' => 'Archived']);
             }

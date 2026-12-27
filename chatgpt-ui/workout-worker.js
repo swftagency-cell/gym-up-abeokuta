@@ -1,9 +1,9 @@
 // Only cache the public shell and user-selected public exercise demos.
 // Never cache API responses, account state, signed photos or checkout pages.
-const shell='gymup-shell-8.1',videos='gymup-motion-v1'
-const files=['/','/mark.svg','/anton.woff2','/manrope.woff2',
- ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal'.split(' ').map(n=>'/'+n+'.css'),
- ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal finish'.split(' ').map(n=>'/'+n+'.js')]
+const shell='gymup-shell-8.2',videos='gymup-motion-v1'
+const files=['/','/gymup.png','/gymup.webmanifest','/mark.svg','/anton.woff2','/manrope.woff2',
+ ...'style hub personal finish bridge explore studio community appearance programmes circles branches personalise account discover journal partners'.split(' ').map(n=>'/'+n+'.css'),
+ ...'icons app scan personal hub progress explore studio community appearance programmes qrcode branches plates coach planner account offline discover circles journal partners finish'.split(' ').map(n=>'/'+n+'.js')]
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(c=>c.addAll(files)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  for(const k of await caches.keys())if(k.startsWith('gymup-shell-')&&k!==shell)await caches.delete(k)
@@ -34,4 +34,19 @@ self.addEventListener('fetch',event=>{
    return response
   }catch{return (await cache.match(r))||Response.error()}
  })())
+})
+
+self.addEventListener('push',event=>{
+ let kind
+ try{kind=event.data?.json()?.kind}catch{}
+ const meal=kind==='meal'
+ event.waitUntil(self.registration.showNotification('Gym Up',{
+  body:meal?'Ready to log a meal?':'Take a look at your training plan.',
+  tag:meal?'meal':'training',icon:'/gymup.png',data:{page:meal?'Nutrition':'Workouts'}
+ }))
+})
+self.addEventListener('notificationclick',event=>{
+ event.notification.close()
+ const path=event.notification.data?.page==='Nutrition'?'/#Nutrition':'/#Workouts'
+ event.waitUntil(clients.openWindow(path))
 })

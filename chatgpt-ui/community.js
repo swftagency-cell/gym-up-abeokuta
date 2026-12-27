@@ -79,6 +79,7 @@ function personPage(id){
  if(!muted)creatorEvent('visit',id)
  dialog('Profile',`${muted?'':creatorBanner(m)}<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
+ ${!muted&&!mine&&followsMe(id)?btn('rpNew:'+id,I('Users',16)+'Invite as training partner','primary wide'):''}
  ${muted?'':creatorBio(m)}
  ${!mine&&hub.me?btn('levelBlock:'+id,'Block member','text wide')+(followsMe(id)?btn('levelRemove:'+id,'Remove follower','text wide'):''):''}
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}

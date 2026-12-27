@@ -1,0 +1,11 @@
+{
+ "name": "Gym Up",
+ "short_name": "Gym Up",
+ "id": "/",
+ "start_url": "/",
+ "scope": "/",
+ "display": "standalone",
+ "background_color": "#f6f6f4",
+ "theme_color": "#f6f6f4",
+ "icons": [{"src":"/gymup.png","sizes":"1024x1024","type":"image/png"}]
+}

@@ -99,7 +99,7 @@ const submit=t=>`<button class="primary wide orange" type="submit">${t}</button>
 const note=text=>`<p class="note">${text}</p>`
 const empty=text=>`<div class="empty">${text}</div>`
 const listItem=(icon,title,sub,action='')=>`<div class="item"><div class="symbol">${I(icon)}</div><div class="grow"><b>${escapeHTML(title)}</b><small>${escapeHTML(sub)}</small></div>${action}</div>`
-function historyRows(day){return state.workouts.map(({title,day:d,mins,setLog},i)=>!day||day===d?listItem('Dumbbell',title,pretty(d)+' · '+mins+' min'+(setLog?.length?' · '+setLog.length+(setLog.length===1?' set':' sets'):''),(setLog?.length?circle('fitHistory:'+i,'ClipboardList','View sets for '+escapeHTML(title)):'')+circle('xshare:'+i,'Share2','Share workout')+circle('deletework:'+i,'Trash2','Remove workout')):'').join('')||empty('No workouts logged yet.')}
+function historyRows(day){return state.workouts.map(({title,day:d,mins,setLog},i)=>!day||day===d?listItem('Dumbbell',title,pretty(d)+' · '+mins+' min'+(setLog?.length?' · '+setLog.length+(setLog.length===1?' set':' sets'):''),(setLog?.length?circle('fitHistory:'+i,'ClipboardList','View sets for '+escapeHTML(title)):'')+circle('rpCard:'+i,'Share2','Share workout')+circle('deletework:'+i,'Trash2','Remove workout')):'').join('')||empty('No workouts logged yet.')}
 function mealRowHtml(m,i,includeDate=false){
  const slot=m.slot?`<span class="slotTag">${escapeHTML(m.slot)}</span>`:''
  const sub=(includeDate?pretty(m.day)+' · ':'')+m.kcal+' kcal · '+m.p+'g protein'+(m.c!=null?' · '+m.c+'g carbs':'')+(m.grams?' · '+m.grams+' g':'')
@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('rp'))return rpAction(a,arg)
  if(a.startsWith('jr'))return jAction(a,arg)
  if(a==='labelMode'||a==='plateMode')return scannerHome(a==='labelMode')
  if(a.startsWith('coach'))return coachAction(a,arg)
@@ -217,6 +218,7 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id.startsWith('rp'))return rpSubmit(form,f,id)
  if(form.id.startsWith('jr'))return jSubmit(form,f)
  if(form.id==='ccVideo')return task(()=>uploadCoach(f))
  if(['ccPage','ccCreate'].includes(form.id))return ccSubmit(form,f)

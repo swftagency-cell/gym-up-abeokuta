@@ -103,3 +103,7 @@ Artisan::command('gymup:check-runtime', function () {
         return 1;
     }
 })->purpose('Check the private PostgreSQL schema before starting the web service');
+
+Artisan::command('gymup:reminders', function () {
+    app(\App\Services\ReminderService::class)->tick();
+})->purpose('Dispatch opt-in reminders for current device sessions');
