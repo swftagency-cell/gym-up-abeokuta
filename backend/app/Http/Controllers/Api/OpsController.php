@@ -38,7 +38,7 @@ class OpsController extends Controller
             'gym:id,name',
         ])->orderByDesc('created_at')->limit(30)->get();
 
-        $auditEvents = AuditEvent::with('actor:id,display_name,role')
+        $auditEvents = AuditEvent::with('actor:id,display_name,role')->where('action','<>','BETA_REPORT')
             ->orderByDesc('created_at')
             ->limit(40)
             ->get();

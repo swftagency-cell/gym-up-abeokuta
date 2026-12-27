@@ -131,6 +131,7 @@ class AuthController extends Controller
             return response()->json(['error' => 'Invalid email or password.'], 401);
         }
 
+        Audit::log($user->id,'SIGNED_IN','USER',$user->id);
         return response()
             ->json(['ok' => true, 'role' => $user->role, 'displayName' => $user->display_name])
             ->withCookie(CurrentUser::makeCookie($user, $request->boolean('remember')));
@@ -216,6 +217,7 @@ class AuthController extends Controller
         $result = Password::reset($input, function (User $user, $password) {
             $user->password = $password;
             CurrentUser::forgetDevices($user);
+            Audit::log($user->id,'PASSWORD_RESET','USER',$user->id);
             $user->session_version++;
             $user->save();
         });
