@@ -31,9 +31,24 @@ class ReminderService
         $device = $request->attributes->get('gymDevice');
         abort_unless($device, 401);
         $mine = DB::table('reminder_devices')->where(['device' => $device, 'user_id' => $user->id]);
-        $intent = $request->validate(['intent' => 'required|in:key,enable,disable'])['intent'];
+        $intent = $request->validate(['intent' => 'required|in:key,enable,disable,test'])['intent'];
         if ($intent === 'key') {
             return response()->json(['publicKey' => $this->credentials()['publicKey'], 'enabled' => $mine->exists()]);
+        }
+        if ($intent === 'test') {
+            $row = $mine->where('expires', '>', time())->first();
+            abort_unless($row, 422, 'Save device notifications first.');
+            $sent = \Illuminate\Support\Facades\RateLimiter::attempt(
+                'gymup:test-alert:'.$user->id, 2, function () use ($row) {
+                    $client = $this->client(['VAPID' => ['subject' => 'https://gym-up-abeokuta.onrender.com'] + $this->credentials()]);
+                    $sub = Subscription::create($this->cipher()->decrypt($row->subscription));
+
+                    return $client->sendOneNotification($sub, json_encode(['kind' => 'test']), ['TTL' => 60]);
+                }, 60);
+            abort_if($sent === false, 429, 'Wait a minute before testing again.');
+            abort_unless($sent->isSuccess(), 422, 'Save device notifications again and retry.');
+
+            return response()->json(['ok' => true]);
         }
         if ($intent === 'disable') {
             $mine->delete();

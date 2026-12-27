@@ -64,7 +64,7 @@ function publicProfile(resumeId='',intent=''){
  const m=hub.me?member(hub.me):{name:hub.userName||privateName(),role:'Member',bio:''}
  dialog(hub.me?'Edit community profile':'Create community profile',`<form id="xmember" data-intent="${E(intent)}" data-resume="${E(resumeId)}">${resumeId?note("Your listing is private. Save your profile to return to the draft and publish it."):""}${input('Display name','name',m.name||'','required minlength="2" maxlength="42"')}${choose('role','I’m here as a',['Member','Coach','Gym owner','Creator'],m.role||'Member')}<label>Training interest<select name="specialty"><option value="">Choose an interest (optional)</option>${specialties.map(v=>'<option '+(m.specialty===v?'selected':'')+'>'+v+'</option>').join('')}</select></label>${area('Bio','bio',m.bio,200)}${imageInput()}${note('Your name, role, training interest, photo and bio will be public on Gym Up.')}${submit(intent.startsWith('follow:')?'Save profile and follow '+E(member(intent.split(':')[1]).name):'Save profile')}</form>${btn('usignout',I('LogOut',17)+'Sign out','text wide')}`)
 }
-let requestNo=0
+let requestNo=0,lastFeedAt=0
 async function sync(){
  const ticket=++requestNo
  try{
@@ -74,7 +74,7 @@ async function sync(){
   if(ticket===requestNo){
    if(typeof mergeBackendFoods==='function'&&data.foods)mergeBackendFoods(data.foods)
    if(appReady&&hub.scope&&hub.scope!==data.scope){location.reload();return}
-   hub=data;offline=false
+   hub=data;offline=false;lastFeedAt=Date.now()
    mobileCatalogue(data);mobileReconcile()
   }
  }catch{if(ticket===requestNo)offline=true}

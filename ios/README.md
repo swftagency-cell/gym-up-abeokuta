@@ -31,3 +31,9 @@ The Swift source was syntax parsed. Project and entitlement property lists were 
 - Verify the launch screen, icon, privacy text and store metadata on actual iPhones. The current widget is Android-only. The web routes support links to individual workouts, programmes, challenges and profiles. No Apple universal-link domain has been configured.
 
 See [Apple HealthKit access](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data).
+
+### Phase 10 device checks
+
+Open the bell and choose Reminders. Select a future time and training days, enable Notify this phone and save. Approve notifications in iOS, then reopen Reminders and use Send a test alert. Allow five seconds and tap the alert to return to Train. Check an actual meal reminder opens Food. Forms already on screen are preserved. Check again with permission denied, app lock enabled and after sign-out.
+
+This build schedules up to 56 local alerts over 28 days. Opening the app on a new day renews this window. Logging a meal or training on this device skips its remaining reminder today. Quiet hours use the device clock. Remote social notifications through APNs are outside this build. Signed-in web push is separate and tied to the current session.

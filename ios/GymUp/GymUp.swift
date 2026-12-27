@@ -7,6 +7,7 @@ import Vision
 
 @MainActor
 private final class DeviceLock: ObservableObject {
+    @Published var loading = true
     @Published var locked = UserDefaults.standard.bool(forKey: "GymUp.Lock")
     private var checking = false
     private var enabled: Bool { UserDefaults.standard.bool(forKey: "GymUp.Lock") }
@@ -28,22 +29,68 @@ private final class DeviceLock: ObservableObject {
     }
 }
 
+private final class AlertRouter: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    static weak var bridge: HealthBridge?
+    static var pending: String?
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completion([.banner,.sound])
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completion: @escaping () -> Void) {
+        let page = response.notification.request.content.userInfo["page"] as? String
+        DispatchQueue.main.async {
+            if let page, ["Nutrition","Workouts"].contains(page) {
+                Self.pending = page
+                Self.bridge?.openAlert()
+            }
+            completion()
+        }
+    }
+}
+
 @main
 struct GymUpApp: App {
+    @UIApplicationDelegateAdaptor(AlertRouter.self) private var alerts
     @Environment(\.scenePhase) private var phase
 
     @StateObject private var deviceLock = DeviceLock()
     var body: some Scene {
         WindowGroup {
             ZStack {
-                Color(red: 0.965, green: 0.965, blue: 0.957).ignoresSafeArea()
+                Color(uiColor: .systemBackground).ignoresSafeArea()
                 DashboardView(deviceLock: deviceLock)
                     .privacySensitive()
                     .opacity(phase == .active && !deviceLock.locked ? 1 : 0)
                     .allowsHitTesting(!deviceLock.locked && phase == .active)
                     .accessibilityHidden(deviceLock.locked || phase != .active)
-                if deviceLock.locked {
-                    Button("Unlock Gym Up") { deviceLock.authorize() }.buttonStyle(.borderedProminent).tint(.orange)
+                if (deviceLock.loading || deviceLock.locked || phase != .active) {
+                    VStack(spacing: 24) {
+                        Path { path in
+                            for x in [0.0, 13.0] {
+                                path.move(to: CGPoint(x:x,y:33))
+                                path.addLine(to: CGPoint(x:x+13,y:5))
+                                path.addLine(to: CGPoint(x:x+22,y:5))
+                                path.addLine(to: CGPoint(x:x+9,y:33))
+                                path.closeSubpath()
+                            }
+                            path.move(to: CGPoint(x:26,y:33))
+                            path.addLine(to: CGPoint(x:36,y:12))
+                            path.addLine(to: CGPoint(x:41,y:22))
+                            path.addLine(to: CGPoint(x:36,y:33))
+                            path.closeSubpath()
+                        }.fill(Color(red:1,green:0.35,blue:0.11))
+                            .frame(width:41,height:38).scaleEffect(1.6)
+                        if deviceLock.locked {
+                            Button("Unlock Gym Up") { deviceLock.authorize() }.buttonStyle(.borderedProminent).tint(.orange)
+                        } else if phase == .active {
+                            ProgressView().accessibilityLabel("Loading Gym Up")
+                        }
+                    }.frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(uiColor:.systemBackground))
                 }
             }
             .onChange(of: phase) { p in
@@ -62,6 +109,8 @@ private struct DashboardView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         let bridge = context.coordinator
         config.userContentController.add(bridge, name: "gymHealth")
+        config.userContentController.addUserScript(WKUserScript(source:"window.gymUpVersion=10", injectionTime:.atDocumentStart, forMainFrameOnly:true))
+        AlertRouter.bridge = bridge
         config.allowsInlineMediaPlayback = true
         let web = WKWebView(frame: .zero, configuration: config)
         web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -143,14 +192,39 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
               let command = body["command"] as? String,
               let profile = body["scope"] as? String,
               let selected = body["fields"] as? [String] else { return }
+        if command == "testAlert" {
+            let center = UNUserNotificationCenter.current()
+            let content = UNMutableNotificationContent()
+            content.title = "Gym Up"
+            content.body = "Your test reminder arrived."
+            content.sound = .default
+            content.userInfo = ["page":"Workouts"]
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval:5, repeats:false)
+            Task {
+                guard await center.notificationSettings().authorizationStatus == .authorized else {
+                    _ = try? await web?.evaluateJavaScript("window.toast?.('Allow notifications in iPhone Settings first.')")
+                    return
+                }
+                do {
+                    try await center.add(UNNotificationRequest(identifier:"gymup.test",content:content,trigger:trigger))
+                    _ = try? await web?.evaluateJavaScript("window.toast?.('Test scheduled in 5 seconds')")
+                } catch { _ = try? await web?.evaluateJavaScript("window.toast?.('Could not schedule a test')") }
+            }
+            return
+        }
+        if command == "selection" {
+            UISelectionFeedbackGenerator().selectionChanged()
+            return
+        }
+        if command == "routeReady" { openAlert(); return }
         if command == "reminders" {
-            schedule(body["schedule"] as? [String: Any])
+            schedule(body["schedule"] as? [String: Any], explicit: body["explicit"] as? Bool ?? true, request: body["request"] as? Int ?? 0)
             return
         }
         if command == "barcode", let jpeg = body["jpeg"] as? String, jpeg.count < 1_800_000,
            let scan = body["scan"] as? Int, let data = Data(base64Encoded: jpeg) {
             let token = generation
-            DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let request = VNDetectBarcodesRequest()
                 try? VNImageRequestHandler(data: data, options: [:]).perform([request])
                 let code = request.results?.compactMap { $0.payloadStringValue }.first ?? ""
@@ -183,40 +257,89 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
         }
     }
 
-    private var scheduleToken = UUID()
+    func openAlert() {
+        guard ready, let web, trusted(web.url), let page = AlertRouter.pending else { return }
+        AlertRouter.pending = nil
+        web.callAsyncJavaScript("window.gymUpRoute?.(page)",arguments:["page":page],in:nil,in:.page,completionHandler:nil)
+    }
 
-    private func schedule(_ values: [String: Any]?) {
-        let center = UNUserNotificationCenter.current()
-        scheduleToken = UUID()
-        let token = scheduleToken
-        center.removePendingNotificationRequests(withIdentifiers: (0...7).map { "gymup.\($0)" })
-        guard let values, values["nativeAlerts"] as? Bool == true else { return }
-        center.requestAuthorization(options: [.alert, .sound]) { [weak self] ok, _ in
-            DispatchQueue.main.async {
-                guard let self, self.scheduleToken == token else { return }
-                guard ok else {
-                    self.web?.evaluateJavaScript("window.toast?.('Phone notifications are disabled in Settings.')")
-                    return
-                }
-                func add(_ kind: String, day: Int) {
-                    guard let time = values[kind] as? String else { return }
-                    let parts = time.split(separator: ":").compactMap { Int($0) }
-                    guard parts.count == 2, (0...23).contains(parts[0]), (0...59).contains(parts[1]) else { return }
-                    var date = DateComponents()
+    private var scheduleTask: Task<Void, Never>?
+    private func schedule(_ values: [String: Any]?, explicit: Bool, request: Int) {
+        // Serialize replacements so a late authorization response can't restore a signed-out schedule.
+        let previous = scheduleTask
+        previous?.cancel()
+        scheduleTask = Task { [weak self] in
+            await previous?.value
+            guard let self, !Task.isCancelled else { return }
+            let center = UNUserNotificationCenter.current()
+            let pending = await center.pendingNotificationRequests()
+            guard !Task.isCancelled else { return }
+            let old = pending.map(\.identifier).filter { $0.hasPrefix("gymup.") && $0 != "gymup.test" }
+            @MainActor func report(_ result: String) {
+                guard !Task.isCancelled, let web = self.web, self.trusted(web.url) else { return }
+                web.callAsyncJavaScript("window.gymUpDelivery?.(request,result)",
+                    arguments: ["request":request,"result":result], in:nil, in:.page, completionHandler:nil)
+            }
+            guard let values, values["nativeAlerts"] as? Bool == true else {
+                center.removePendingNotificationRequests(withIdentifiers: old)
+                center.removePendingNotificationRequests(withIdentifiers:["gymup.test"])
+                center.removeAllDeliveredNotifications()
+                report("off")
+                return
+            }
+            var status = await center.notificationSettings().authorizationStatus
+            if status == .notDetermined && explicit {
+                _ = try? await center.requestAuthorization(options: [.alert,.sound])
+                status = await center.notificationSettings().authorizationStatus
+            }
+            guard !Task.isCancelled else { return }
+            guard status == .authorized || status == .provisional else {
+                center.removePendingNotificationRequests(withIdentifiers: old)
+                report("denied")
+                return
+            }
+            let now = Date()
+            var cal = Calendar(identifier:.gregorian)
+            cal.timeZone = .current
+            let days = values["days"] as? [Int] ?? []
+            let done = values["done"] as? [String:Bool] ?? [:]
+            var requests = [UNNotificationRequest]()
+            for offset in 0..<28 {
+                guard let day = cal.date(byAdding:.day,value:offset,to:now) else { continue }
+                for kind in ["training","meal"] {
+                    if offset == 0 && done[kind] == true { continue }
+                    if kind == "training" && !days.contains(cal.component(.weekday,from:day)-1) { continue }
+                    guard let time = values[kind] as? String else { continue }
+                    if values["quiet"] as? Bool == true, let from = values["from"] as? String,
+                       let to = values["to"] as? String,
+                       (from <= to ? time >= from && time < to : time >= from || time < to) { continue }
+                    let parts = time.split(separator:":").compactMap { Int($0) }
+                    guard parts.count == 2, (0...23).contains(parts[0]), (0...59).contains(parts[1]) else { continue }
+                    var date = cal.dateComponents([.year,.month,.day],from:day)
                     date.hour = parts[0]
                     date.minute = parts[1]
-                    if day < 7 { date.weekday = day + 1 }
+                    guard let fire = cal.date(from:date), fire > now, cal.component(.hour,from:fire) == parts[0] else { continue }
                     let content = UNMutableNotificationContent()
                     content.title = "Gym Up"
-                    content.body = day == 7 ? "Ready to log a meal?" : "Review today’s training plan"
+                    content.body = kind == "meal" ? "Ready to log a meal?" : "Review today’s training plan"
                     content.sound = .default
-                    let trigger = UNCalendarNotificationTrigger(dateMatching: date, repeats: true)
-                    center.add(UNNotificationRequest(identifier: "gymup.\(day)", content: content, trigger: trigger))
+                    content.userInfo = ["page":kind == "meal" ? "Nutrition" : "Workouts"]
+                    let trigger = UNCalendarNotificationTrigger(dateMatching:date,repeats:false)
+                    let id = "gymup.\(kind).\(Int(fire.timeIntervalSince1970))"
+                    requests.append(UNNotificationRequest(identifier:id,content:content,trigger:trigger))
                 }
-                add("meal", day: 7)
-                for day in values["days"] as? [Int] ?? [] where (0...6).contains(day) {
-                    add("training", day: day)
+            }
+            let desired = Set(requests.map(\.identifier))
+            center.removePendingNotificationRequests(withIdentifiers:old.filter { !desired.contains($0) })
+            do {
+                for item in requests where !old.contains(item.identifier) {
+                    guard !Task.isCancelled else { return }
+                    try await center.add(item)
                 }
+                report("scheduled")
+            } catch {
+                center.removePendingNotificationRequests(withIdentifiers:Array(desired))
+                report("error")
             }
         }
     }
@@ -364,8 +487,17 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        deviceLock.loading = true
         ready = false
         stop()
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        deviceLock.loading = false
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        self.webView(webView, didFailProvisionalNavigation:navigation, withError:error)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -374,6 +506,7 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
+        deviceLock.loading = false
         let alert = UIAlertController(title: "Gym Up couldn’t load",
             message: "Check your internet connection and try again.", preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "Retry", style: .default) { [weak webView] _ in

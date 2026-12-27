@@ -77,6 +77,7 @@ function restoreProgress(old,cloud){
  return result
 }
 function save(){
+ if(appReady)syncPhone()
  rememberActiveTab()
  localStorage.setItem(deviceKey('logs'),JSON.stringify(state))
  if(!hub.signed)return
