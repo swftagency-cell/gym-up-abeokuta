@@ -55,7 +55,7 @@ function coachTile(){
  const title=state.session?'Resume training':d?'Adjust today’s session':'Today’s coach'
  return btn(state.session?'resumeSession':'coachStart',I('Sparkle',20)+'<span><b>'+title+'</b><small>'+E(last?last.title+' · '+pretty(last.day)+(coachEffort(last)?' · '+coachEffort(last):''):'Tell your coach how much time you have')+'</small></span>'+I('ChevronRight',17),'coachLine')
 }
-function coachForm(s=weekDefaults(),msg='',ask=''){
+function coachForm(s={...weekDefaults(),...prefs().coachDefaults},msg='',ask=''){
  const last=coachHistory()[0],light=(s.pace||coachMode())==='Light'
  dialog('Today’s coach',`<form id="coachForm">
  <div class="between">${pgTag(E(s.level))}${btn('coachReview',I('TrendingUp',15)+' Weekly check-in','text')}</div>
@@ -67,6 +67,7 @@ function coachForm(s=weekDefaults(),msg='',ask=''){
  ${choose('focus','Goal',focuses.map(x=>x[0]),s.focus)}
  <div class="fields">${choose('area','Strength emphasis',coachAreas,s.area||'Full body')}${choose('pace','Effort',['Light','Steady','Recovery'],s.pace||coachMode())}</div>
  ${note('Recovery selects a mobility session. This preview leaves your saved week unchanged.')}
+ <label class="jrCheck"><input type="checkbox" name="remember">Remember time, equipment and focus here</label>
  ${submit('Build my session')}</form>`)
 }
 const coachOnline=()=>hub.signed&&!offline&&!profileOptions().localAI
@@ -90,12 +91,16 @@ async function coachAsk(){
  if(/\bcore\b/.test(t))local.area='Core'
  if(/light|gentle|easy|tired/.test(t))local.pace='Light'
  if(/recovery|stretch/.test(t))local.pace='Recovery'
- const combined={...patch,...local}
+ const combined={...patch,...local};delete combined.intent
  if(combined.place&&combined.place!=='Gym'&&!combined.kit)combined.kit='Bodyweight'
  if(combined.area&&!combined.focus)combined.focus='Build strength'
  coachForm({...weekDefaults(),...old,...combined},Object.keys(combined).length?(Object.keys(patch).length?'Gemini + local':'On-device')+' suggestions · Check your settings.':'No matching settings. Adjust below.',text)
 }
 function coachBuild(s){
+ if(s.remember){
+  state.personal={...prefs(),coachDefaults:{minutes:Number(s.minutes),kit:s.kit,focus:s.focus,area:s.area}}
+  delete s.remember;save();render()
+ }
  const settings={...weekDefaults(),...s,minutes:Number(s.minutes),days:[weekDay(0)],place:s.kit==='Gym'?'Gym':'Home'}
  if(settings.pace==='Recovery')settings.focus='Improve mobility'
  if(settings.area!=='Full body'&&['General fitness','Stay consistent'].includes(settings.focus))settings.focus='Build strength'

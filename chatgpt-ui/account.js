@@ -51,6 +51,7 @@ function accountForm(intent){
  dialog(title,accountReturn()+'<form id="accountFields" data-intent="'+intent+'">'+fields+submit(cta)+'</form>')
 }
 function accountExit(clear=false){
+ if(clear)jClearPhotos()
  if(clear)for(const k of Object.keys(localStorage))if(k.startsWith('gymup:'+scope+':'))localStorage.removeItem(k)
  sessionStorage.removeItem('gymup:active')
  localStorage.setItem('gymup:ended:'+scope,String(Date.now()))

@@ -135,9 +135,9 @@ class PersonalisationTest extends TestCase
         $log('Other')->assertUnprocessable();
         $log('Hard')->assertCreated();
         $this->getJson('/api/feed')->assertJsonFragment(['effort'=>'Hard']);
-        $this->mockGemini(['area'=>'Upper body','pace'=>'Light','exercises'=>['unknown'],'minutes'=>120]);
+        $this->mockGemini(['intent'=>'session','area'=>'Upper body','pace'=>'Light','exercises'=>['unknown'],'minutes'=>120]);
         $this->postJson('/api/update',['op'=>'workout_preferences','request'=>'Light upper body'])
-            ->assertOk()->assertExactJson(['preferences'=>['area'=>'Upper body','pace'=>'Light']]);
+            ->assertOk()->assertExactJson(['preferences'=>['intent'=>'session','area'=>'Upper body','pace'=>'Light']]);
         Http::assertSent(fn($r)=>!str_contains(json_encode($r->data()),'Rounds'));
     }
 }

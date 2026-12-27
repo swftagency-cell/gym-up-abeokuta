@@ -156,7 +156,7 @@ async function weekSuggest(){
  if(!field.isConnected||!modal.open||field.value.trim()!==request)return
  const gemini=!!Object.keys(patch||{}).length
  patch={...patch,...quickWeek(request)}
- delete patch.area;delete patch.pace
+ delete patch.area;delete patch.pace;delete patch.intent
  if(patch.place&&patch.place!=='Gym'&&!patch.kit&&old.kit==='Gym')patch.kit='Bodyweight'
  editWeek({...old,...patch},Object.keys(patch).length?(gemini?'Gemini':'On-device')+' suggestions · Review the settings below.':'No matching settings. Choose them below.',request)
 }
