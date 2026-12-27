@@ -113,7 +113,9 @@ async function startBarcodeCamera(){
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
   if(document.hidden||scanId!==id||!$('.scanFrame video')){stream.getTracks().forEach(t=>t.stop());return}
   camera=stream;const video=$('.scanFrame video');video.srcObject=stream;await video.play()
-  if('BarcodeDetector' in window){
+  if(bridge()){
+   box.insertAdjacentHTML('beforeend',btn('rcBarcode',I('ScanBarcode',18)+'Read barcode','primary wide orange'))
+  }else if('BarcodeDetector' in window){
    const detector=new window.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']})
    barcodeTimer=setInterval(async()=>{
     const v=$('.scanFrame video');if(!v||scanId!==id){clearInterval(barcodeTimer);return}

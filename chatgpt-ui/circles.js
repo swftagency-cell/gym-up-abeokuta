@@ -111,6 +111,7 @@ function ccDetail(c){
  const invite=circleInvite(c),partner=c.partner?member(own(c.owner)?c.partner:c.owner):null
  dialog('Challenge',`<section class="cc">${pgTag(E(circleScope(c))+' · '+(end?'Ended':'Ends')+' '+pretty(c.ends))}
  <h2>${E(c.title)}</h2><small>${partner?'With '+E(partner.name)+(c.count===1?' · Invitation pending':''):'By '+E(member(c.owner).name)+' · '+labelCount(c.count,'member')}</small>
+ ${!partner?btn('rcLink:challenge.'+c.id,I('Link2',16)+'Copy challenge link','text wide'):''}
  ${c.mine?ccMeter(c):''}<h3>${done?'Goal reached':(c.mine?c.mine.score+' of ':'')+labelCount(c.goal,'training day')}</h3>
  ${note('One synced workout day counts from the day you join, using Lagos time. Workout details stay private.')}
  ${!c.mine?btn('ccJoin:'+c.id,invite?'Accept invitation':'Join challenge','primary orange wide')+(invite?btn('ccDecline:'+c.id,'Decline','text wide'):''):

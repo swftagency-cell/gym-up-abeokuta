@@ -4,12 +4,12 @@ const coachAreas=['Full body','Upper body','Lower body','Core']
 const coachGroups={'Upper body':['Chest','Back','Arms','Shoulders'],'Lower body':['Legs','Glutes'],Core:['Core']}
 const coachHistory=()=>state.workouts.filter(w=>w.day>=key(-27)&&w.day<=key()&&w.setLog?.length).slice().sort((a,b)=>b.day.localeCompare(a.day))
 const coachEffort=w=>w?.setLog?.[0]?.effort
-function coachMode(){
- const last=coachHistory()[0],check=mobileCheck(),pace=check&&mobileSuggest(check).pace
- if(pace==='Recovery')return pace
- if(last?.day>=key(-1)&&coachEffort(last)==='Hard')return 'Light'
- if(last?.day===key()&&!['Mobility','Recovery'].includes(last.category))return 'Recovery'
- return pace||'Steady'
+function coachMode(){return readiness().pace}
+function coachToday(){
+ const r=readiness(),saved=prefs().coachDefaults||{}
+ const today={...weekDefaults(),...saved,area:r.area||saved.area||'Full body',pace:r.pace}
+ if(r.area&&!['Build strength','Build muscle'].includes(today.focus))today.focus='Build strength'
+ return today
 }
 function coachProgress(move,logs,index){
  const matches=logs.filter(w=>w.setLog.some(r=>r.exercise===move.name&&r.reps))
@@ -57,11 +57,11 @@ function coachTile(){
  const title=state.session?'Resume training':d?'Adjust today’s session':'Today’s coach'
  return btn(state.session?'resumeSession':'coachStart',I('Sparkle',20)+'<span><b>'+title+'</b><small>'+E(last?last.title+' · '+pretty(last.day)+(coachEffort(last)?' · '+coachEffort(last):''):'Tell your coach how much time you have')+'</small></span>'+I('ChevronRight',17),'coachLine')
 }
-function coachForm(s={...weekDefaults(),...prefs().coachDefaults},msg='',ask=''){
+function coachForm(s=coachToday(),msg='',ask=''){
  const last=coachHistory()[0],light=(s.pace||coachMode())==='Light'
  dialog('Today’s coach',`<form id="coachForm">
  <div class="between">${pgTag(E(s.level))}${btn('coachReview',I('TrendingUp',15)+' Weekly check-in','text')}</div>
- ${mobileCheck()?note('Daily check-in · '+mobileSuggest(mobileCheck()).reason):''}
+ ${btn('rcReview',I('HeartPulse',15)+'Daily readiness · '+readiness().title,'text wide')}
  ${note(last?'Last tracked session · '+E(last.title)+' on '+pretty(last.day)+(light?'. A lighter session is selected.':''):'Start with a session built around your goal, time and available equipment.')}
  <div class="weekAssist"><label>What would fit today?<input id="coachAsk" maxlength="240" placeholder="20 minutes at home, upper body" value="${E(ask)}"></label>
  <small>${coachOnline()?'Only your words are sent for interpretation by Gym Up and Gemini. Leave out personal details.':'Uses on-device suggestions.'}</small>
@@ -156,8 +156,8 @@ function coachReview(){
  const areas=Object.entries(counts).sort((a,b)=>b[1]-a[1])
  const w=state.trainingWeek,missed=w?.days.some(d=>!d.completed&&d.date<key())
  const last=coachHistory()[0]
- const next=mobileCheck()?'Today’s check-in and recent training suggest '+coachMode().toLowerCase()+' effort. You can change this before starting.':coachMode()==='Light'?'You marked your last session hard. Today’s coach will start with a lighter option.':
-  coachMode()==='Recovery'?'You already trained today. Your next suggestion starts with mobility.':
+ const next=mobileCheck()?'Today’s check-in and recent training suggest '+coachMode().toLowerCase()+' effort. You can change this before starting.':coachMode()==='Light'?'Today’s readiness suggests a lighter option.':
+  coachMode()==='Recovery'?'Your next suggestion starts with mobility.':
   missed?'You have an unfinished session from an earlier day. Check where it could fit before adding more.':
   !logs.length?'Try a short session at a time that works for you. Rate the effort afterwards to guide your next plan.':
   areas.length?areas[0][0]+' got the most work. Your next full-body suggestion gives less-trained groups priority.':'Track individual sets for a breakdown by muscle group.'

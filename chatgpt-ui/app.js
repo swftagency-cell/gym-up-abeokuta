@@ -124,6 +124,7 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('rc'))return recoveryAction(a,arg)
  if(a.startsWith('mb'))return mobileAction(a,arg).catch(failHub)
  if(a.startsWith('rp'))return rpAction(a,arg)
  if(a.startsWith('jr'))return jAction(a,arg)

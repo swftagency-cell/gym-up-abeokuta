@@ -46,7 +46,8 @@
    CURRENT_PROJECT_VERSION = 1;
    GENERATE_INFOPLIST_FILE = YES;
    INFOPLIST_KEY_CFBundleDisplayName = "Gym Up";
-   INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your steps, exercise minutes, active energy, walking and running distance and weight in your private Gym Up dashboard.";
+   INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Gym Up with Face ID when you turn on app lock.";
+   INFOPLIST_KEY_NSHealthShareUsageDescription = "Show selected steps, energy, distance, exercise, weight, heart rate, sleep and workouts in Progress. You can use sleep and activity for daily training suggestions.";
    INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo to estimate food calories or choose a profile picture.";
    INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose meal, profile or post photos.";
    INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -67,7 +68,8 @@ F80000000000000000000004 = {isa = XCBuildConfiguration; buildSettings = {
    CURRENT_PROJECT_VERSION = 1;
    GENERATE_INFOPLIST_FILE = YES;
    INFOPLIST_KEY_CFBundleDisplayName = "Gym Up";
-   INFOPLIST_KEY_NSHealthShareUsageDescription = "Show your steps, exercise minutes, active energy, walking and running distance and weight in your private Gym Up dashboard.";
+   INFOPLIST_KEY_NSFaceIDUsageDescription = "Unlock Gym Up with Face ID when you turn on app lock.";
+   INFOPLIST_KEY_NSHealthShareUsageDescription = "Show selected steps, energy, distance, exercise, weight, heart rate, sleep and workouts in Progress. You can use sleep and activity for daily training suggestions.";
    INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo to estimate food calories or choose a profile picture.";
    INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Choose meal, profile or post photos.";
    INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

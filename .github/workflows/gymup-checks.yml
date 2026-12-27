@@ -46,6 +46,7 @@ jobs:
           for f in chatgpt-ui/*.js; do node --check "$f"; done
           node scripts/test-studio.cjs
           node scripts/test-personalisation.cjs
+          node scripts/test-health.cjs
           node scripts/test-discover.cjs
       - name: Account, sync and community tests
         working-directory: backend

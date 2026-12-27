@@ -14,6 +14,7 @@ run('const pgMove='+source('programmes').split('const pgMove=')[1].split('const 
 run('const pgDefaultMove='+source('programmes').split('const pgDefaultMove=')[1].split('\n')[0])
 run('function pgCategory'+source('programmes').split('function pgCategory')[1].split('function pgGuidance')[0])
 run(source('mobile').split('let mobileLock')[0])
+run(source('recovery').split('let androidPort')[0])
 run(source('coach'))
 run(source('planner'))
 run(source('plates'))

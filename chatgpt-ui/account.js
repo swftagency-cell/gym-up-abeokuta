@@ -51,6 +51,7 @@ function accountForm(intent){
  dialog(title,accountReturn()+'<form id="accountFields" data-intent="'+intent+'">'+fields+submit(cta)+'</form>')
 }
 function accountExit(clear=false){
+ if(bridge()){deviceSend('reminders',{schedule:null});deviceSend('disconnect')}
  if(mobilePass()?.scope===scope)localStorage.removeItem(mobilePassKey)
  if(clear)jClearPhotos()
  if(clear)for(const k of Object.keys(localStorage))if(k.startsWith('gymup:'+scope+':'))localStorage.removeItem(k)

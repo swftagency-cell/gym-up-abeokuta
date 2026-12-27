@@ -31,7 +31,7 @@ function openScreen(name){
  if(['Marketplace','Community','Creators','Workouts','Today','Discover'].includes(name))refreshSharedPages()
  window.scrollTo(0,0)
  if(!isEntry()){
-  if(!startedNative&&bridge()){startedNative=true;bridge().postMessage('ready')}
+  if(!startedNative&&bridge()){startedNative=true;deviceSend('ready')}
   openDeepLink();clubLink()
  }
 }
@@ -128,7 +128,7 @@ function menuSheet(){
  <div class="quickAppearance">${themeControl()}</div>
  <div class="menuTiles">${places.map(([d,ic,t])=>btn('nav:'+d,I(ic,21)+t,page===d?'here':'')).join('')}</div>
  ${hub.userRole==='OPERATOR'?tile('udesk','ShieldCheck','Admin & Moderation Desk','Review listings and reports'):''}
- ${tile('brDesk','Building2',hub.userRole==='OPERATOR'?'Branch approvals':'Gym desk')}${tile('brAttendance','CalendarDays','My attendance')}${tile('pgStudio','Layers','Creator Studio')}${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Apple Health')}${tile('uhelp','CircleHelp','Help & privacy')}
+ ${tile('brDesk','Building2',hub.userRole==='OPERATOR'?'Branch approvals':'Gym desk')}${tile('brAttendance','CalendarDays','My attendance')}${tile('pgStudio','Layers','Creator Studio')}${tile('xorders','Package','My orders')}${tile('xstudio','Store','Seller studio')}${tile('pHealth','HeartPulse','Health connections')}${tile('uhelp','CircleHelp','Help & privacy')}
  ${hub.signed?signOut():btn('uauth',I('LogIn',17)+'Sign in or switch role','primary wide')}</div>`)
  modal.classList.add('sheet')
 }
@@ -158,7 +158,7 @@ function settingsPage(){
  ${tile('uquiz','ListChecks','Training preferences',(state.place||'Gym')+' · '+p.focus)}
  ${tile('pGoals','Target','Fitness & nutrition goals',state.goal+' sessions per week · '+number(state.cal)+' kcal daily')}
  ${tile('pEdit','Scale','Body details & units',p.unit==='kg'?'Kilograms':'Pounds')}
- ${tile('pHealth','HeartPulse','Apple Health',healthData()?nativeData?'HealthKit active':'Imported on this device':bridge()?'Connect HealthKit':'Import from iPhone')}</section></div>
+ ${tile('pHealth','HeartPulse','Health connections',healthData()?nativeData?deviceName()+' active':'Imported on this device':'Apple Health and Health Connect')}</section></div>
  <div class="settingStack preferences"><section class="card settingGroup lookSettings"><h2>Appearance</h2>
  ${themeControl()}
  ${tile('lookWidgets','PanelsTopLeft','Today widgets',todayWidgets().enabled.length+' visible · Choose and arrange cards')}
@@ -176,6 +176,7 @@ function settingsPage(){
  ${toggleOption('creator','Creator','Programme enrolments, ratings and completions.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
  <section class="card settingGroup"><h2>Data & offline</h2>
+ ${bridge()?tile('rcLock','LockKeyhole','App lock','Enable or disable with biometrics or your phone passcode'):''}
  ${tile('mbInstall','Smartphone','Gym Up on your device',installed()?'Using app view':'Add to Home Screen')}
  ${tile('acctOffline','Download','Offline library','Plans, demos, data saver and sync')}
  ${navigator.vibrate?toggleOption('haptic','Vibration','A short pulse when you complete a set.') : ''}
@@ -275,13 +276,14 @@ function help(){
  <h3>What does sign-in do?</h3>${note('Sign in unlocks cross-device backup, live gym visit bookings, community posts, follows, comments, Marketplace orders, and Seller studio.')}
  <h3>How does Scan & Track Calories work?</h3>${note('Optional AI photo analysis sends a cropped photo to Gym Up and Google Gemini. You can also scan on this device, search the food library or look up a barcode. Portion estimates are always reviewed by you before saving.')}
  <h3>How do I change my plan?</h3>${note('Open Settings, then Training preferences to update your answers. Fitness and nutrition goals are editable targets, not a medical prescription.')}
- <h3>How does Apple Health work?</h3>${note('Import a snapshot from Health on iPhone. Gym Up reads the last 90 days locally in your browser.')}</div>`)
+ <h3>How do health connections work?</h3>${note('Import an Apple Health snapshot locally or choose permissions in a compatible native Gym Up build. Live readings stay in memory.')}</div>`)
 }
 
 function resetDevice(){
  if(pending.length){toast('Sync pending changes before clearing this device.');return}
  if(mobilePass()?.scope===scope)localStorage.removeItem(mobilePassKey)
  sessionStorage.removeItem('gymup:active')
+ if(bridge())deviceSend('reminders',{schedule:null})
  jClearPhotos();clearHealth();clearLocalShop()
  localStorage.removeItem(deviceKey('filmPaths'));localStorage.removeItem(deviceKey('programmeDraft'));localStorage.removeItem(deviceKey('browseArea'));localStorage.removeItem(deviceKey('logs'));localStorage.removeItem(deviceKey('setup'))
  if(hub.signed){location.reload();return}

@@ -1,0 +1,39 @@
+.rcTile,.rcMain,.rcSummary,.rcSignals,.rcLoad,.rcBars,.rcBars>div{display:flex}
+.rcTile{align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);padding:14px 18px;border-radius:20px;margin:16px 0}
+.rcMain{flex:1;min-width:0;justify-content:flex-start;text-align:left;gap:12px;align-items:center}
+.rcMain svg{color:var(--burnt);flex:none}
+.rcMain small,.rcMain b,.rcSignals b{display:block}
+.rcMain small{color:var(--tone);font-size:10px;font-weight:800;letter-spacing:.12em;margin-bottom:4px}
+.rcMain b{font-size:1rem;line-height:1.25}
+.rcSummary,.rcLoad{flex-direction:column;gap:12px;border-radius:20px;padding:19px;background:var(--soft)}
+.rcSummary h3{font-size:1.68rem;line-height:1.06;letter-spacing:-.055em;margin:0}
+.rcSignals{margin-top:6px;border-top:1px solid var(--line);padding-top:13px}
+.rcSignals>div{flex:1}
+.rcSignals b{margin-top:4px;font-size:1rem}
+.rcSignals small,.rcLoad small,.rcWhy p{color:var(--tone);font-size:.8rem}
+.rcLoad{background:var(--surface);border:1px solid var(--line);margin:12px 0 22px}
+.rcLoad .between{font-size:.9rem}
+.rcLoad strong{color:var(--burnt)}
+.rcBars{justify-content:space-between;gap:4px}
+.rcBars>div{flex-direction:column;text-align:center;align-items:center;gap:6px;flex:1}
+.rcBars>div>div{display:flex;align-items:flex-end;height:56px;width:13px;background:var(--raised);border-radius:9px}
+.rcBars small{font-size:11px;font-variant-numeric:tabular-nums}
+.rcBars i{display:block;width:100%;background:var(--ink);border-radius:9px;transform-origin:bottom}
+.rcBars>div:last-child i{background:var(--orange)}
+.rcWhy p{padding:0 0 0 12px;margin:10px 0;border-left:2px solid var(--orange);font-size:.9rem;line-height:1.55}
+.rcMetrics strong small{font-size:.74rem;margin-left:6px;display:inline;font-weight:500}
+.rcMetrics button{text-align:left;min-width:0}
+#rcSettings .opt{padding:9px 4px}
+#rcSettings h3{margin:20px 0 10px}
+.mbTools .mbPrompt{margin-right:auto}
+#rcRegion[hidden]{display:none}
+@media(max-width:390px){
+ .rcMain{gap:8px}.rcMain svg:last-child{display:none}
+ .rcTile{padding:14px}
+ .mbTools .pill{padding:8px 11px;font-size:13px}
+}
+@media(max-width:345px){.mbTools .pill svg{display:none}.mbTools .pill{padding:8px}.rcMain b{font-size:.88rem}}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.stillUI) .rcBars i{animation:rcFill .55s var(--ease)}
+ @keyframes rcFill{from{transform:scaleY(.1)}}
+}
