@@ -147,7 +147,7 @@ function settingsPage(){
  `<div class="settingsLayout">
  <div class="settingStack"><section class="card settingGroup"><div class="settingAccount">${privateAvatar()}<div><h2>${E(privateName())}</h2><small>${hub.signed?E(hub.userEmail)+' · <span id="cloudStatus">'+E(syncLabel())+'</span>':'Guest profile · This device'}</small></div>${circle('pEdit','Pencil','Edit private profile')}</div>
  ${tile('levelSync','RefreshCw','Storage & sync',syncLabel())}
- ${hub.signed?tile('acctHome','ShieldCheck','Privacy & security','Password, devices and profile visibility'):tile('acctData','ShieldCheck','AI & photo permissions')}
+ ${hub.signed?tile('acctHome','ShieldCheck','Privacy & security','Password, devices and profile visibility'):tile('acctReview','ShieldCheck','Privacy review','Health, AI and device permissions')}
  ${tile('xmember','UserRound',hub.me?'Community profile':hub.signed?'Create community profile':'Sign in for community',hub.me?'Manage profile details':'For posting, following and selling')}
  ${canOpenDesk()?tile('udesk','ShieldCheck',hub.userRole==='OPERATOR'?'Admin & Moderation Desk':'Gym Owner Desk','Confirm gym visits & review listings'):''}
  ${hub.showDemoRoster?tile('uauth','UserRoundCog','Switch demo account'):''}
@@ -176,12 +176,12 @@ function settingsPage(){
  ${toggleOption('creator','Creator','Programme enrolments, ratings and completions.')}
  ${toggleOption('orders','Marketplace updates','Show order activity in the bell menu.')}</section>
  <section class="card settingGroup"><h2>Data & offline</h2>
- ${bridge()?tile('rcLock','LockKeyhole','App lock','Enable or disable with biometrics or your phone passcode'):''}
+ ${bridge()?tile('rcLock','LockKeyhole','App lock',lockDetail()):''}
  ${tile('mbInstall','Smartphone','Gym Up on your device',installed()?'Using app view':'Add to Home Screen')}
  ${tile('acctOffline','Download','Offline library','Plans, demos, data saver and sync')}
  ${navigator.vibrate?toggleOption('haptic','Vibration','A short pulse when you complete a set.') : ''}
  ${hub.signed?tile('acctRefresh','RefreshCw','Sync now','Send changes and load your latest account data'):''}</section>
- <section class="card settingGroup"><h2>Privacy & data</h2>${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Workouts, meals, preferences and orders':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
+ <section class="card settingGroup"><h2>Support & data</h2>${tile('acctBeta','MessageCircle','Gym Up beta','Test features, report problems and read replies')}${hub.userRole==='OPERATOR'?tile('acctDesk','ShieldCheck','Feedback inbox','Open beta reports'):''}${tile('uhelp','ShieldCheck','Help & privacy') }${tile('export','Download','Export personal data',hub.signed?'Workouts, meals, preferences and orders':'Download your local fitness records as JSON') }${tile('reset','Trash2','Clear local data','Remove this profile’s data from this device')}</section></div>
  </div>`
 }
 
@@ -205,7 +205,7 @@ function authModal(mode=authMode){
    ${input('Password','password','',isLogin?'required type="password" autocomplete="current-password"':'required type="password" minlength="10" maxlength="72" autocomplete="new-password" placeholder="At least 10 characters"')}
    <label class="opt" style="margin:10px 0"><input type="checkbox" name="remember"><span>Keep me signed in for 14 days<small>Use only on a personal device.</small></span></label>
    ${!isLogin?`<label class="opt" style="margin:10px 0"><input type="checkbox" name="adult" required><span>I am 18 or older and accept the Gym Up privacy notice.</span></label>`:''}
-   ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary><p>Gym Up stores your email, profile, workouts, meals, goals and orders to provide your account. Community posts and listings are public. Apple Health imports, body measurements and private profile photos stay in this browser. AI photo analysis is optional and sends your image to Gym Up and Google Gemini. Export your account data in Settings.</p></details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):note('Password reset by email is currently unavailable.')}
+   ${!isLogin?'<details class="note"><summary>Read the privacy notice</summary>'+privacyCopy+'</details>':hub.recoveryAvailable?btn('uforgot','Forgot password?','text wide'):note('Password reset by email is currently unavailable.')}
    ${submit(isLogin?'Sign in':'Create account & start')}
   </form>
   ${hub.showDemoRoster===true?`<div class="demoRoster">
@@ -272,7 +272,7 @@ function openDeskModal(){
 }
 
 function help(){
- dialog('Help & privacy',`<div class="helpText"><h3>Where is my information?</h3>${note('In Guest mode, workouts, meals, goals and imported Apple Health data stay on this device. When signed in, your training profile, goals, weekly plan, workouts, meals and usual meals sync to your account. Apple Health imports, body measurements and private photos stay on this device.')}
+ dialog('Help & privacy',`<div class="helpText">${tile('acctNotice','ShieldCheck','Privacy notice','Data, permissions and your choices')}${tile('acctBeta','MessageCircle','Beta support','Report a problem or read a reply')}<h3>Where is my information?</h3>${note('In Guest mode, workouts, meals, goals and imported Apple Health data stay on this device. When signed in, your training profile, goals, weekly plan, workouts, meals and usual meals sync to your account. Apple Health imports, body measurements and private photos stay on this device.')}
  <h3>What does sign-in do?</h3>${note('Sign in unlocks cross-device backup, live gym visit bookings, community posts, follows, comments, Marketplace orders, and Seller studio.')}
  <h3>How does Scan & Track Calories work?</h3>${note('Optional AI photo analysis sends a cropped photo to Gym Up and Google Gemini. You can also scan on this device, search the food library or look up a barcode. Portion estimates are always reviewed by you before saving.')}
  <h3>How do I change my plan?</h3>${note('Open Settings, then Training preferences to update your answers. Fitness and nutrition goals are editable targets, not a medical prescription.')}

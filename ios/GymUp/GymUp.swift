@@ -10,10 +10,10 @@ private final class DeviceLock: ObservableObject {
     @Published var loading = true
     @Published var locked = UserDefaults.standard.bool(forKey: "GymUp.Lock")
     private var checking = false
-    private var enabled: Bool { UserDefaults.standard.bool(forKey: "GymUp.Lock") }
+    var enabled: Bool { UserDefaults.standard.bool(forKey: "GymUp.Lock") }
 
     func background() { locked = enabled }
-    func authorize(change: Bool = false) {
+    func authorize(change: Bool = false, onChange: ((Bool) -> Void)? = nil) {
         guard !checking, change || locked else { return }
         let context = LAContext()
         let prompt = change ? (enabled ? "Disable Gym Up app lock" : "Enable Gym Up app lock") : "Unlock Gym Up"
@@ -22,7 +22,10 @@ private final class DeviceLock: ObservableObject {
             DispatchQueue.main.async {
                 self.checking = false
                 guard passed else { return }
-                if change { UserDefaults.standard.set(!self.enabled, forKey: "GymUp.Lock") }
+                if change {
+                    UserDefaults.standard.set(!self.enabled, forKey: "GymUp.Lock")
+                    onChange?(self.enabled)
+                }
                 self.locked = UIApplication.shared.applicationState == .background && self.enabled
             }
         }
@@ -109,7 +112,10 @@ private struct DashboardView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         let bridge = context.coordinator
         config.userContentController.add(bridge, name: "gymHealth")
-        config.userContentController.addUserScript(WKUserScript(source:"window.gymUpVersion=10", injectionTime:.atDocumentStart, forMainFrameOnly:true))
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        let settings = "window.gymUpVersion=10;window.gymUpLockEnabled=\(deviceLock.enabled);window.gymUpBuild='\(version) (\(build))'"
+        config.userContentController.addUserScript(WKUserScript(source:settings, injectionTime:.atDocumentStart, forMainFrameOnly:true))
         AlertRouter.bridge = bridge
         config.allowsInlineMediaPlayback = true
         let web = WKWebView(frame: .zero, configuration: config)
@@ -237,7 +243,14 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
             }
             return
         }
-        if command == "lock" { deviceLock.authorize(change: true); return }
+        if command == "lock" {
+            deviceLock.authorize(change:true) { [weak self] enabled in
+                guard let self, let web = self.web, self.trusted(web.url) else { return }
+                web.callAsyncJavaScript("window.gymUpLockState?.(enabled)",arguments:["enabled":enabled],
+                                        in:nil,in:.page,completionHandler:nil)
+            }
+            return
+        }
         let allowed = Set(metrics.map { $0.0 } + ["sleep", "sessions"])
         stop()
         owner = profile
@@ -484,6 +497,25 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
         """
         web.callAsyncJavaScript(script, arguments: ["owner":owner, "status":status, "days":days],
                                 in: nil, in: .page, completionHandler: nil)
+    }
+
+    // Keep documents from other sites out of the Health-enabled dashboard.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        guard let url = action.request.url else { decisionHandler(.cancel); return }
+        if trusted(url) && action.targetFrame?.isMainFrame == true {
+            decisionHandler(.allow)
+            return
+        }
+        if url.scheme == "blob" && action.shouldPerformDownload {
+            decisionHandler(.allow)
+            return
+        }
+        decisionHandler(.cancel)
+        if action.navigationType == .linkActivated && action.sourceFrame.isMainFrame &&
+           ["https","mailto","tel"].contains(url.scheme ?? "") && !deviceLock.locked {
+            UIApplication.shared.open(url)
+        }
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

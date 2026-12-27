@@ -118,6 +118,7 @@ class AccountController extends Controller
                 return $order->toArray();
             })->all() : [],
             'visits' => $user->visitRequests()->get()->toArray(),
+            'beta_feedback' => \App\Models\AuditEvent::where('actor_id',$user->id)->where('action','BETA_REPORT')->get(['created_at','metadata'])->toArray(),
             'exported_at' => now()->toISOString(),
             'timezone' => 'Africa/Lagos',
             'backend' => 'laravel-php',

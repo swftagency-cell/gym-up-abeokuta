@@ -172,10 +172,7 @@ function action(a,arg){
  case 'profile':personalAction('pGoals');break
  case 'reset':confirmAction('Clear all local data?','This clears progress photos, measurements, local logs, drafts, sample orders and preferences. Your shared profile, posts and real orders will remain.','resetYes','Clear everything');break
  case 'resetYes':resetDevice();break
- case 'export':{
-  if(hub?.signed){window.location.href='/api/account/export';toast('Preparing export…');break}
-  let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));link.download='gym-up.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);break
- }
+ case 'export':return task(prepareExport)
  case 'alerts':showUpdates();break
  case 'challenge':dialog('4-week consistency',`<div class="art"><img src="medal.svg" width="125" alt=""></div>`+note('Train on 16 different days over four weeks. Each day with a logged workout counts once. Your progress syncs privately with your account.')+(state.joined?listItem('CalendarDays',pretty(state.start)+' – '+pretty(new Date(Date.parse(state.start)+27*86400000).toISOString().slice(0,10)),'Challenge period')+btn('nav:Workouts','View workouts','primary wide'):btn('join','Join challenge','primary wide')));break
  case 'join':

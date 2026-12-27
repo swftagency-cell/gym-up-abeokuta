@@ -144,4 +144,47 @@ class MemberControlTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSent(fn($r)=>$r['to']===[$u->email] && str_contains($r['text']??'','verification code'));
         \Illuminate\Support\Facades\Http::assertSent(fn($r)=>str_contains($r['html']??'','https://example.test/#Recover/'));
     }
+    public function test_sign_out_others_keeps_current_device_and_other_members(): void
+    {
+        $u=$this->member();
+        $a=$this->asDevice($u);
+        $b=$this->asDevice($u);
+        $other=$this->member('other');
+        $c=$this->asDevice($other);
+        $this->asDevice($u,$b);
+        $this->control('logoutOthers',['current'=>'no'])->assertUnprocessable();
+        $this->control('logoutOthers',['current'=>'member-password-887'])->assertOk();
+        $this->control('status')->assertJsonCount(1,'devices')->assertJsonPath('devices.0.current',true)
+            ->assertJsonPath('events.0.action','OTHERS_ENDED');
+        $this->asDevice($u,$a);
+        $this->control('status')->assertUnauthorized();
+        $this->asDevice($other,$c);
+        $this->control('status')->assertOk()->assertJsonMissing(['action'=>'OTHERS_ENDED']);
+    }
+
+    public function test_feedback_is_private_answerable_and_removable(): void
+    {
+        $u=$this->member();
+        $a=$this->asDevice($u);
+        $this->control('betaSubmit',['topic'=>'Food','message'=>'Scan preview is too small','platform'=>'iPhone','secret'=>'ignored'])->assertOk();
+        $ticket=$this->control('betaMine')->assertJsonCount(1,'items')->assertJsonMissing(['secret'=>'ignored'])->json('items.0.ticket');
+        $this->control('betaInbox')->assertForbidden();
+        $this->getJson('/api/feed')->assertDontSee('Scan preview');
+        $other=$this->member('other');
+        $this->asDevice($other);
+        $this->control('betaMine')->assertJsonCount(0,'items');
+        $this->control('betaDelete',compact('ticket'))->assertNotFound();
+        $reply='Thanks for reporting.';
+        $this->control('betaReply',compact('ticket','reply'))->assertForbidden();
+        $other->role='OPERATOR';
+        $other->save();
+        $this->asDevice($other);
+        $this->control('betaInbox')->assertOk()->assertJsonCount(1,'items');
+        $this->control('betaReply',compact('ticket','reply'))->assertOk();
+        $this->control('betaInbox')->assertJsonCount(0,'items');
+        $this->asDevice($u,$a);
+        $this->control('betaMine')->assertJsonPath('items.0.reply',$reply);
+        $this->control('betaDelete',compact('ticket'))->assertOk();
+        $this->control('betaMine')->assertJsonCount(0,'items');
+    }
 }

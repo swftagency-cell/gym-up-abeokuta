@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\HubMember;
+use App\Models\AuditEvent;
+use App\Support\Audit;
 use App\Models\User;
 use App\Models\UserAppState;
 use App\Support\CurrentUser;
@@ -28,7 +30,11 @@ final class MemberControl
             $devices = DB::table('sessions')->where('user_id',$user->id)->where('payload','like','gymup:%')
                 ->latest('last_activity')->get()->filter(fn($s)=>(int) substr($s->payload,6)>time())
                 ->map(fn($s)=>['id'=>$s->id,'agent'=>$s->user_agent,'current'=>$s->id===$sid,'seen'=>$s->last_activity,'expires'=>(int)substr($s->payload,6)])->values();
-            return response()->json(['email'=>$user->email,'verified'=>($data['verifiedEmail']??null)===$user->email,
+            $events = AuditEvent::where('actor_id',$user->id)->whereIn('action',[
+                'USER_REGISTERED','SIGNED_IN','DATA_EXPORT_DOWNLOADED','PASSWORD_CHANGED','EMAIL_CHANGED',
+                'DEVICE_ENDED','OTHERS_ENDED','ALL_ENDED','PROFILE_PRIVATE','PROFILE_PUBLIC','PASSWORD_RESET',
+            ])->latest('id')->limit(15)->get(['action','created_at']);
+            return response()->json(['events'=>$events,'email'=>$user->email,'verified'=>($data['verifiedEmail']??null)===$user->email,
                 'private'=>(bool)($data['profileHidden']??false),'mail'=>(bool)config('gymup.recovery'),
                 'devices'=>$devices],200,['Cache-Control'=>'private, no-store']);
         }
@@ -42,17 +48,31 @@ final class MemberControl
         return DB::transaction(function () use ($request,$user,$member,$action,$sid) {
             $u = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($u->session_version === $user->session_version && CurrentUser::resolveExplicit($request),401);
+            if (in_array($action,['betaSubmit','betaInbox','betaMine','betaReply','betaDelete'],true)) {
+                return (new BetaDesk)->handle($request,$u,$action);
+            }
             $row = UserAppState::firstOrNew(['user_id'=>$u->id]);
             $data = \App\Support\MemberProgress::retained($row->state_json ?? []);
             if ($action === 'library') return $this->library($request,$row,$data);
             if ($action === 'privacy') {
                 $data['profileHidden'] = $request->validate(['private'=>'required|boolean'])['private'] ? true : false;
+                Audit::log($u->id,$data['profileHidden']?'PROFILE_PRIVATE':'PROFILE_PUBLIC','USER',$u->id);
+            } elseif ($action === 'logoutOthers') {
+                abort_unless($sid,401);
+                $this->password($request,$u);
+                DB::table('sessions')->where('user_id',$u->id)->where('id','<>',$sid)
+                    ->where('payload','like','gymup:%')->update(['payload'=>'revoked']);
+                DB::table('reminder_devices')->where('user_id',$u->id)->where('device','<>',$sid)->delete();
+                Audit::log($u->id,'OTHERS_ENDED','USER',$u->id);
+                return response()->json(['ok'=>true]);
             } elseif ($action === 'revoke') {
                 $device = $request->validate(['device'=>'required|string|max:64'])['device'];
                 abort_if($device===$sid,422,'Use Sign out on this device.');
                 CurrentUser::revoke($u,$device);
+                Audit::log($u->id,'DEVICE_ENDED','USER',$u->id);
                 return response()->json(['ok'=>true]);
             } elseif ($action === 'logoutAll') {
+                Audit::log($u->id,'ALL_ENDED','USER',$u->id);
                 $u->increment('session_version');
                 CurrentUser::forgetDevices($u);
                 return response()->json(['ok'=>true])->withCookie(CurrentUser::expireCookie());
@@ -86,6 +106,7 @@ final class MemberControl
                         $this->password($request,$u);
                         abort_if(User::where('email',$check['email'])->exists(),422,'Choose another email address.');
                         DB::table('password_reset_tokens')->whereIn('email',[$u->email,$check['email']])->delete();
+                        Audit::log($u->id,'EMAIL_CHANGED','USER',$u->id);
                         $u->email=$check['email'];
                         $row->state_json=$data;
                         $row->save();
@@ -96,6 +117,7 @@ final class MemberControl
                 $this->password($request,$u);
                 $new=$request->validate(['password'=>'required|string|min:10|max:72|confirmed|different:current'])['password'];
                 abort_if(strlen($new)>72,422,'Password must fit within 72 bytes.');
+                Audit::log($u->id,'PASSWORD_CHANGED','USER',$u->id);
                 $u->password=Hash::make($new);
                 DB::table('password_reset_tokens')->where('email',$u->email)->delete();
                 return $this->rotate($u);
@@ -148,6 +170,7 @@ final class MemberControl
         DB::table('password_reset_tokens')->where('email',$u->email)->delete();
         DB::table('hub_pictures')->where('user_id',$u->id)->delete();
         CurrentUser::forgetDevices($u);
+        AuditEvent::where('actor_id',$u->id)->where('action','BETA_REPORT')->delete();
         $u->delete();
         return response()->json(['ok'=>true])->withCookie(CurrentUser::expireCookie());
     }
