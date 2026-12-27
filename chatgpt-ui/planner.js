@@ -113,7 +113,7 @@ function planToday(){
 function editWeek(s=weekDefaults(),status='',request=''){
  dialog('Plan my week',`<form id="weekSettings">
  <div class="weekAssist"><label>Describe your schedule<input id="weekAsk" value="${E(request)}" maxlength="240" placeholder="Mon, Wed, Fri · 25 min · dumbbells"></label>
- <small>${hub.signed&&!profileOptions().localAI?'Only this description goes to Gym Up and may be shared with Gemini. Leave out personal details.':'Try days, minutes and equipment. Suggestions run on this device.'}</small>
+ <small>${hub.signed&&!mobileDisconnected()&&!profileOptions().localAI?'Only this description goes to Gym Up and may be shared with Gemini. Leave out personal details.':'Try days, minutes and equipment. Suggestions run on this device.'}</small>
  ${btn('weekPlanAsk',I('Sparkle',16)+'Suggest settings','pill wide')}${status?'<p role="status">'+E(status)+'</p>':''}</div>
  ${choose('focus','Goal',focuses.map(x=>x[0]),s.focus)}
  ${choose('level','Experience',levels.map(x=>x[0]),s.level)}
@@ -149,7 +149,7 @@ async function weekSuggest(){
  if(!request)return field.focus()
  const old=weekValues()
  let patch
- if(hub.signed&&!profileOptions().localAI){
+ if(hub.signed&&!mobileDisconnected()&&!profileOptions().localAI){
   const response=await gymFetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json','x-gym-up':'1','Accept':'application/json','X-Gym-Profile':scope},body:JSON.stringify({op:'workout_preferences',request})}).catch(()=>null)
   if(response?.ok)patch=(await response.json()).preferences
  }
@@ -169,6 +169,7 @@ function showWeek(preview=false){
  const w=preview?weekDraft:state.trainingWeek,s=w.settings,r=recentTraining()
  const list=w.days.map((d,i)=>({...d,i})).sort((a,b)=>a.date.localeCompare(b.date))
  dialog(preview?'Your preview':'My week',`<div class="weekSheet">
+ ${!preview?mobilePackButton('week',w.id):''}
  ${pgTag(pretty(w.start)+' – '+pretty(w.end))}<h3>${E(s.focus)}</h3>
  <small>${E(s.level)} · ${E(s.place)} · ${E(s.kit)}</small>
  <div class="weekRail">${Array.from({length:7},(_,i)=>{

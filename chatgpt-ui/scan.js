@@ -79,7 +79,7 @@ function scanAction(a,arg){
  if(a==='scan')return scannerHome()
  if(a==='upload')$('#upload').click()
  else if(a==='camera')startCamera()
- else if(a==='capture'){if($('video')?.videoWidth)analyze($('video'))}
+ else if(a==='capture'){if($('.scanFrame video')?.videoWidth)analyze($('.scanFrame video'))}
  else if(a==='food'){stopCamera();dialog('Add food',foodForm('')+'<div class="between">'+btn('scan',I('ScanLine')+'Scan photo','wide text')+btn('barcode',I('ScanBarcode')+'Scan barcode','wide text')+'</div>')}
  else if(a==='custom'){
   dialog('Custom food',`<form id="manual">${slotSelectHtml()}${input('Food name','name','','required maxlength="70"')}${input('Calories in this serving','kcal','','required type="number" min="0" max="99999"')}<div class="fields">${['Protein','Carbs','Fat'].map(n=>input(n+' (g)',n[0].toLowerCase(),0,'type="number" min="0" max="9999" step="any"')).join('')}</div>${submit('Log food')}</form>`)
@@ -95,7 +95,7 @@ function uploadButton(){return btn('upload',I('ImagePlus')+'Upload photo','prima
 async function openBarcodeDialog(){
  stopCamera()
  dialog('Scan barcode',`<div id="bcamBox"></div>
- ${note('Look up packaged Nigerian snacks, drinks, oats or groceries via Gym Up’s catalogue & Open Food Facts.')}
+ ${note(mobileDisconnected()?'Search the saved Gym Up catalogue on this device.':'Look up packaged Nigerian snacks, drinks, oats or groceries via Gym Up’s catalogue & Open Food Facts.')}
  <form id="barcodeForm">
   ${input('Barcode number','code','','required placeholder="e.g. 6151100001012"')}
   <div class="fields">${submit('Look up barcode')}${btn('bcam',I('Camera')+'Live camera','primary wide')}</div>
@@ -111,12 +111,12 @@ async function startBarcodeCamera(){
  box.innerHTML='<div class="scanFrame"><video autoplay muted playsinline></video></div>'
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
-  if(scanId!==id||!$('video')){stream.getTracks().forEach(t=>t.stop());return}
-  camera=stream;$('video').srcObject=stream;await $('video').play()
+  if(document.hidden||scanId!==id||!$('.scanFrame video')){stream.getTracks().forEach(t=>t.stop());return}
+  camera=stream;const video=$('.scanFrame video');video.srcObject=stream;await video.play()
   if('BarcodeDetector' in window){
    const detector=new window.BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']})
    barcodeTimer=setInterval(async()=>{
-    const v=$('video');if(!v||scanId!==id){clearInterval(barcodeTimer);return}
+    const v=$('.scanFrame video');if(!v||scanId!==id){clearInterval(barcodeTimer);return}
     try{
      const codes=await detector.detect(v)
      if(id===scanId&&codes?.length&&codes[0].rawValue){
@@ -141,6 +141,12 @@ async function lookupBarcode(code){
  const target=$('#barcodeResult');if(!target)return
  const lookup=String(++barcodeLookup);target.dataset.lookup=lookup;target.innerHTML=note('Looking up '+escapeHTML(clean)+' in the catalogue…')
  try{
+  if(mobileDisconnected()){
+   const match=hub.foods.find(f=>f.barcode&&String(f.barcode)===clean)
+   if(!match){target.innerHTML=note('No match in your offline catalogue.')+btn('custom','Enter custom calories','pill wide');return}
+   stopCamera()
+   return plateStart([{name:match.name,label:match.servingLabel,base:100,portion:match.grams,grams:true,values:[match.kcal100,match.p100,match.c100,match.f100]}],'Barcode · Offline catalogue','BARCODE')
+  }
   const res=await gymFetch('/api/nutrition/scan-barcode?code='+encodeURIComponent(clean))
   const data=await res.json()
   if(!target.isConnected||target.dataset.lookup!==lookup)return
@@ -161,14 +167,14 @@ async function analyzeHintOnly(hint){
  if(!hint)return toast('Enter the foods in your meal first')
  dialog('Estimating meal',inlineLoader()+note('Checking the foods and portions…')+btn('dishBuild','Build a plate instead','pill'))
  const waiting=$('#modalTitle')
- const ai=profileOptions().localAI?null:await gymFetch('/api/nutrition/scan-photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mealHint:hint})}).then(r=>r.ok?r.json():null).catch(()=>null)
+ const ai=(mobileDisconnected()||profileOptions().localAI)?null:await gymFetch('/api/nutrition/scan-photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mealHint:hint})}).then(r=>r.ok?r.json():null).catch(()=>null)
  if(!waiting.isConnected)return
  if(ai?.items?.length)return estimatePlate(ai)
  const {rows,missing}=localDescription(hint)
  plateStart(rows,rows.length?'On-device · Description':'No reliable match','LOCAL_LIBRARY','',missing)
 }
 function captureChoices(){
- cloudPhoto=!profileOptions().localAI&&!!$('#cloudPhoto')?.checked
+ cloudPhoto=!(mobileDisconnected()||profileOptions().localAI)&&!!$('#cloudPhoto')?.checked
  plateHint=$('#scanHint')?.value?.trim()||''
 }
 async function startCamera(){
@@ -177,8 +183,8 @@ async function startCamera(){
  dialog('Scan food','<div class="scanFrame"><video autoplay muted playsinline></video></div>'+btn('capture',I('Aperture')+'Capture food','primary orange wide')+uploadButton())
  try{
   const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
-  if(scanId!==id||!$('video')){stream.getTracks().forEach(t=>t.stop());return}
-  camera=stream;$('video').srcObject=stream;await $('video').play()
+  if(document.hidden||scanId!==id||!$('.scanFrame video')){stream.getTracks().forEach(t=>t.stop());return}
+  camera=stream;const video=$('.scanFrame video');video.srcObject=stream;await video.play()
  }catch(e){if(id===scanId){stopCamera();dialog('Camera unavailable',note('Allow camera access in your browser settings or choose a photo from your device.')+uploadButton()+btn('food','Add manually','text wide'))}}
 }
 
@@ -190,9 +196,16 @@ document.addEventListener('change',async e=>{
  finally{URL.revokeObjectURL(url)}
 })
 
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden||!camera)return
+ const frame=$('.scanFrame')
+ stopCamera()
+ if(frame)frame.outerHTML=note('Camera paused')+btn($('#barcodeResult')?'bcam':'camera','Restart camera','primary wide')
+ $('[data-do="capture"]')?.remove()
+})
 async function analyze(img){
  if($('#cloudPhoto'))captureChoices()
- const label=labelScan&&!profileOptions().localAI,hintVal=plateHint,allowCloud=label||cloudPhoto&&!profileOptions().localAI
+ const label=labelScan&&!(mobileDisconnected()||profileOptions().localAI),hintVal=plateHint,allowCloud=label||cloudPhoto&&!(mobileDisconnected()||profileOptions().localAI)
  cloudPhoto=false;plateHint=''
  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d'),w=img.videoWidth||img.naturalWidth,h=img.videoHeight||img.naturalHeight,d=Math.min(w,h)
  canvas.width=canvas.height=448;ctx.drawImage(img,(w-d)/2,(h-d)/2,d,d,0,0,448,448)

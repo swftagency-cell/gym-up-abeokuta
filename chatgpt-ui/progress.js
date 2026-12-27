@@ -123,6 +123,7 @@ function recordRequest(op){
 let reconnectTimer=null,retryInterval=5000
 async function flushProgress(){
  if(sending||!hub.signed)return
+ if(!navigator.onLine){syncFailure=pending.length?'Saved here · Sync pending':'';progressStatus();return}
  clearTimeout(reconnectTimer);sending=true;syncFailure='';progressStatus()
  try{
   while(pending.length){

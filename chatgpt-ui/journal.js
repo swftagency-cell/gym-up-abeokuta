@@ -38,7 +38,7 @@ function jBrief(){
   title='Room to recover';sub='No session due today · View your week';act='weekPlanView'
  }else{
   const s={...weekDefaults(),...prefs().coachDefaults},light=coachMode()==='Light'
-  title=light?'A lighter session':s.focus
+  title=coachMode()==='Recovery'?'Mobility or rest':light?'A lighter session':s.focus
   sub=s.minutes+' min available · '+s.kit+' · Preview';act='jrPreview'
  }
  const dots=Array.from({length:7},(_,i)=>`<span class="${week.some(w=>w.day===key(i-6))?'hit':''}">${date(i-6).toLocaleDateString('en',{weekday:'narrow'})}</span>`).join('')
@@ -272,7 +272,7 @@ async function jQuestion(form,text){
   link='jrStrength';cta='View records'
  }else if(intent==='review'){
   const logs=jWeeks(),s=jStats(logs)
-  answer=logs.length+' of '+state.goal+' sessions in 7 days · '+s.mins+' min across '+labelCount(s.days,'day')+'. '+(coachMode()==='Light'?'Your last session felt hard. A lighter option is ready.':'Compare your activity with the prior week.')
+  answer=logs.length+' of '+state.goal+' sessions in 7 days · '+s.mins+' min across '+labelCount(s.days,'day')+'. '+(coachMode()==='Light'?'A lighter option is ready.':'Compare your activity with the prior week.')
   link='coachReview';cta='Open check-in'
  }else if(intent==='schedule'){
   const w=state.trainingWeek,n=w?catchUpWeek(w).moved.length:0

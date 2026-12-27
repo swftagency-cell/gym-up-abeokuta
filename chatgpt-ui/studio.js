@@ -53,7 +53,7 @@ function showFilm(name,back=''){
  v.addEventListener('waiting',waiting)
  for(const event of ['playing','canplay','pause','error'])v.addEventListener(event,ready)
  v.dataset.rate=speed;v.playbackRate=speed
- v.onerror=()=>{if(v.isConnected)toast('Video unavailable. Try opening it again.')}
+ v.onerror=()=>{if(v.isConnected)toast(mobileDisconnected()?'Go online to download this demo first.':'Video unavailable. Try opening it again.')}
  if(autoplay)v.play().catch(()=>{})
 }
 modal.addEventListener('close',()=>{if(!modal.open)$('#demoFilm')?.pause()})
@@ -143,7 +143,7 @@ function routine(i,running=false){
  if(!running){
   dialog(a+' '+b,photo(img,'cover')+note(min+' minutes · '+level+' · '+moves.length+' exercises')+
    btn(s?.plan===i?'resumeSession':'start:'+i,I('Play',15,true)+(s?.plan===i?s.solo?'Resume exercise':'Resume workout':'Start workout'),'primary wide orange')+
-   moves.map((name,j)=>btn('fitPreview:'+i+'.'+j,demoThumb(name)+'<span><b>'+name+'</b><small>'+planDose(i)+'</small></span>','movement filmRow')).join(''))
+   mobilePackButton('routine',i)+moves.map((name,j)=>btn('fitPreview:'+i+'.'+j,demoThumb(name)+'<span><b>'+name+'</b><small>'+planDose(i)+'</small></span>','movement filmRow')).join(''))
   return
  }
  prepareSets(s)
@@ -156,7 +156,7 @@ function drawTracker(s){
  const step=rows.every(r=>r.done),next=s.logs.findIndex((sets,k)=>k>j&&sets.some(x=>!x.done))
  const jump=next>=0?next:s.logs.findIndex(sets=>sets.some(x=>!x.done))
  const entry=(r,k,key,label,max)=>`<input type="number" inputmode="${key==='weight'?'decimal':'numeric'}" autocomplete="off" aria-label="${label} for set ${k+1}" data-set="${k}" data-field="${key}" min="${key==='weight'?0:1}" max="${max}" step="${key==='weight'?'any':1}" placeholder="0" value="${E(r[key])}" ${r.done?'readonly':''}>`
- $('#tracker').innerHTML=`<div class="between live"><div><strong id="timer">${timeText()}</strong><small>${count} of ${all.length} sets</small></div>${btn('pause',I(s.start?'Pause':'Play',15)+(s.start?'Pause':'Resume'),'primary')}</div>
+ $('#tracker').innerHTML=`${mobileGymControls(s)}<div class="between live"><div><strong id="timer">${timeText()}</strong><small>${count} of ${all.length} sets</small></div>${btn('pause',I(s.start?'Pause':'Play',15)+(s.start?'Pause':'Resume'),'primary')}</div>
  <div class="setMeter"><div style="width:${100*count/all.length}%"></div></div>
  <div class="setTitle"><div><small>Exercise ${j+1} / ${names.length}</small><h3>${name}</h3></div>${btn('fitWatch',demoThumb(name),'watchSet','Watch '+name)}</div>
  ${s.dayPlan?pgGuidance(s):''}
@@ -165,11 +165,11 @@ function drawTracker(s){
  <div class="setRow setHead"><span>Set</span>${weight?'<span>'+s.unit+'</span>':''}<span>${time?'Seconds':'Reps'}</span><span>Done</span></div>
  ${rows.map((r,k)=>`<div class="setRow ${r.done?'logged':''}"><b>${k+1}</b>${weight?entry(r,k,'weight','Weight in '+s.unit,s.unit==='lb'?4409:2000):''}${entry(r,k,'amount',time?'Seconds':'Reps',time?86400:9999)}${btn('fitCheck:'+k,I('Check',18),'setTick',(r.done?'Undo':'Complete')+' set '+(k+1))}</div>`).join('')}</div>
  <div class="between editSets">${rows.length<20?btn('fitAdd',I('Plus',15)+'Add set','text'):''}${rows.length>1&&!rows.at(-1).done?btn('fitRemove',I('Minus',15)+'Remove last','text'):''}</div>
- <div class="between restTime" hidden><span>${I('Timer',17)} Rest <b id="restCount"></b></span>${btn('fitSkip','Skip','text')}</div>
+ <div class="between restTime" hidden><span>${I('Timer',17)} Rest <b id="restCount"></b></span>${s.gymMode?btn('mbLess','−15s','text')+btn('mbMore','+15s','text'):''}${btn('fitSkip','Skip','text')}</div>
  ${step&&jump>=0?btn('fitJump:'+jump,'Next · '+names[jump]+I('ChevronRight',16),'primary wide orange'):''}
  ${names.length>1?`<details class="sessionList"><summary>All exercises <small>${s.done.length} / ${names.length}</small></summary>${names.map((n,k)=>btn('fitJump:'+k,'<span>'+n+'</span><small>'+s.logs[k].filter(x=>x.done).length+' / '+s.logs[k].length+'</small>'+I('ChevronRight',15),'exercise'+(k===j?' currentMove':''))).join('')}</details>`:''}
  ${btn('finish','Finish workout','primary wide'+(jump<0?' orange':''))}${btn('discard','Discard session','text wide')}`
- updateRest()
+ updateRest();mobileGym(s)
 }
 function updateRest(){
  const counter=$('#restCount'),s=state.session
@@ -234,6 +234,7 @@ function studioAction(a,arg){
     }
    }
    row.done=!row.done
+   if(row.done)mobileBuzz()
    s.restUntil=row.done&&(s.dayPlan||!timedPlan(s))&&s.logs.flat().some(x=>!x.done)?Date.now()+(s.dayPlan?s.dayPlan.moves[j].rest:60)*1000:0
    break
   }

@@ -7,5 +7,26 @@
  "display": "standalone",
  "background_color": "#f6f6f4",
  "theme_color": "#f6f6f4",
- "icons": [{"src":"/gymup.png","sizes":"1024x1024","type":"image/png"}]
+ "icons": [
+  {
+   "src": "/gymup.png",
+   "sizes": "1024x1024",
+   "type": "image/png"
+  }
+ ],
+ "description": "Plan your training, log meals and track progress with Gym Up.",
+ "shortcuts": [
+  {
+   "name": "Train",
+   "url": "/#Workouts"
+  },
+  {
+   "name": "Log food",
+   "url": "/#Nutrition"
+  },
+  {
+   "name": "Progress",
+   "url": "/#Dashboard"
+  }
+ ]
 }

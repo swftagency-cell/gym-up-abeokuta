@@ -351,6 +351,8 @@ class ChatGptHubController extends Controller
             'backend' => 'laravel-php',
             'branches' => $this->branchFeed($user,$managed),
             'creatorData'=>$this->creatorData($user,$meId,$privateMembers),
+            'sessionUntil' => $signed ? $request->attributes->get('gymUntil') : null,
+            'remembered' => $signed && $request->attributes->get('gymRemember'),
             'remindersEnabled'=>$signed && DB::table('reminder_devices')->where(['device'=>$request->attributes->get('gymDevice'),'user_id'=>$user->id])->exists(),
             'partners'=>$this->privateRooms($user,$meId,$privateMembers),
             'circles'=>$this->circleData($user,$meId,$privateMembers),

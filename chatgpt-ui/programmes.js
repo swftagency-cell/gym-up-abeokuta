@@ -62,6 +62,7 @@ function pgView(id){
  <p>${E(plan.summary||'')}</p><small>${E(kit)}</small>
  ${j?.plan?pgMeter(p)+'<small>'+done+' of '+plan.days.length+' complete · Version '+j.version+(p.version>j.version?' · You kept your original edition':'')+'</small>':''}
  ${controls}
+ ${j?.plan&&j.status==='active'?mobilePackButton('programme',id):''}
  ${ccSchedule(plan)}
  ${plan.days.map((d,i)=>`<details ${i===done?'open':''}><summary>${pgTag(pgLabel(plan,i)+(i<done?' · Completed':''))}<b>${E(d.title)}</b> · ${d.mins} min</summary>
  ${d.moves.map((m,k)=>btn('pgFilm:'+id+'.'+i+'.'+k,demoThumb(m.name)+`<span><b>${E(m.name)}</b><small>${pgDose(m)} · ${m.rest}s rest</small><small>${E(m.cue||'')}${m.alternative?' · Or '+E(m.alternative):''}</small></span>`,'movement filmRow')+coachDemo(author.id,m.name)).join('')}</details>`).join('')}
