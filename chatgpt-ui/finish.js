@@ -87,7 +87,7 @@ function loadDevice(){
 async function launch(){
  await sync();restoreActiveTab();mobileCatalogue();loadDevice()
  if(state.checkIn?.day!==key())delete state.checkIn
- betaStartupTime=performance.now();appReady=true;document.body.classList.remove('booting');finishSplash()
+ betaStartupTime=performance.now();appReady=true;document.body.classList.remove('booting');finishSplash();window.syncGymChrome?.()
  if(hub.signed){mobileReconcile();save();flushProgress()}
  if(location.hash.startsWith('#Recover/')){
   const [,token,mail]=location.hash.split('/')
@@ -113,6 +113,7 @@ async function launch(){
 function headerView(){
  document.title='Gym Up — '+navTitles[page]
  const current=['Discover','Marketplace','Creators'].includes(page)?'Community':page
+ window.updateGymHeader?.(navTitles[page],Object.keys(primaryNav).indexOf(current))
  $('nav').innerHTML=Object.entries(primaryNav).map(([name,label])=>btn('nav:'+name,I(name==='Community'?'Compass':pages[name],18)+'<span>'+label+'</span><span class="short">'+label+'</span>',current===name?'active':'',label)).join('')
  document.querySelectorAll('nav .active').forEach(el=>el.setAttribute('aria-current','page'))
  $('#account').innerHTML=circle('nav:Marketplace','ShoppingBag','Marketplace')+circle('alerts','Bell','Notifications',hasUpdates()?'new':'')+btn('umenu',privateAvatar()+I('ChevronDown',16),'profile','Account menu')

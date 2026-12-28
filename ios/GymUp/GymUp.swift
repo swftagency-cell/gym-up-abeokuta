@@ -8,6 +8,8 @@ import Vision
 @MainActor
 private final class DeviceLock: ObservableObject {
     @Published var loading = true
+    @Published var edgeReady = false
+    @Published var appearance: ColorScheme?
     @Published var locked = UserDefaults.standard.bool(forKey: "GymUp.Lock")
     private var checking = false
     var enabled: Bool { UserDefaults.standard.bool(forKey: "GymUp.Lock") }
@@ -67,6 +69,7 @@ struct GymUpApp: App {
             ZStack {
                 Color(uiColor: .systemBackground).ignoresSafeArea()
                 DashboardView(deviceLock: deviceLock)
+                    .ignoresSafeArea(.container, edges: deviceLock.edgeReady ? .vertical : [])
                     .privacySensitive()
                     .opacity(phase == .active && !deviceLock.locked ? 1 : 0)
                     .allowsHitTesting(!deviceLock.locked && phase == .active)
@@ -96,6 +99,7 @@ struct GymUpApp: App {
                     }.frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(uiColor:.systemBackground))
                 }
             }
+            .preferredColorScheme(deviceLock.appearance)
             .onChange(of: phase) { p in
                 if p == .background { deviceLock.background() }
                 if p == .active { deviceLock.authorize() }
@@ -114,12 +118,13 @@ private struct DashboardView: UIViewRepresentable {
         config.userContentController.add(bridge, name: "gymHealth")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
-        let settings = "window.gymUpVersion=10;window.gymUpLockEnabled=\(deviceLock.enabled);window.gymUpBuild='\(version) (\(build))'"
+        let settings = "window.gymUpVersion=11;window.gymUpLockEnabled=\(deviceLock.enabled);window.gymUpBuild='\(version) (\(build))'"
         config.userContentController.addUserScript(WKUserScript(source:settings, injectionTime:.atDocumentStart, forMainFrameOnly:true))
         AlertRouter.bridge = bridge
         config.allowsInlineMediaPlayback = true
         let web = WKWebView(frame: .zero, configuration: config)
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        web.scrollView.alwaysBounceVertical = true
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = bridge
         bridge.web = web
@@ -215,6 +220,22 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
                     try await center.add(UNNotificationRequest(identifier:"gymup.test",content:content,trigger:trigger))
                     _ = try? await web?.evaluateJavaScript("window.toast?.('Test scheduled in 5 seconds')")
                 } catch { _ = try? await web?.evaluateJavaScript("window.toast?.('Could not schedule a test')") }
+            }
+            return
+        }
+        // Expand only when the loaded shell supports safe-area padding.
+        if command == "appearance", let theme = body["theme"] as? String,
+           ["System", "Dark", "Light"].contains(theme), let dark = body["dark"] as? Bool,
+           let web, let insets = web.window?.safeAreaInsets {
+            deviceLock.appearance = theme == "System" ? nil : (theme == "Dark" ? .dark : .light)
+            web.underPageBackgroundColor = dark
+                ? UIColor(red: 18/255, green: 20/255, blue: 18/255, alpha: 1)
+                : UIColor(red: 246/255, green: 246/255, blue: 244/255, alpha: 1)
+            web.evaluateJavaScript("""
+                document.documentElement.style.setProperty('--phone-top', '\(insets.top)px');
+                document.documentElement.style.setProperty('--phone-bottom', '\(insets.bottom)px');
+                """) { [weak self] _, error in
+                if error == nil { self?.deviceLock.edgeReady = true }
             }
             return
         }
@@ -520,6 +541,7 @@ private final class HealthBridge: NSObject, WKScriptMessageHandler, WKNavigation
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         deviceLock.loading = true
+        deviceLock.edgeReady = false
         ready = false
         stop()
     }

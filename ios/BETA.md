@@ -1,6 +1,6 @@
 # Gym Up · iPhone beta
 
-Version 1.0 · Build 2 · iPhone · iOS 16 or newer
+Version 1.0 · Build 3 · iPhone · iOS 16 or newer
 Bundle ID `com.gymup.abeokuta.dashboard`
 
 ### Store listing draft
@@ -36,6 +36,9 @@ Help test Gym Up on iPhone. Try a session, log a meal and check that your privac
 5. In Progress, test Apple Health with no access and then with one permitted reading. Disconnect and verify the reading clears.
 6. Sign in with a dedicated test account. Enable app lock, leave Gym Up and return. Check that the app switcher hides the dashboard. Check sign-out of other devices, export and deletion only on disposable test accounts.
 7. In Settings → Gym Up beta, send a short report. Return to My feedback to read the operator reply or delete the report.
+8. Scroll Today until the workout photo moves behind the compact title. Confirm that the status icons stay legible and the controls clear the Dynamic Island. Switch between Light, Dark and System.
+9. Swipe to Train and back. Check that Today keeps its scroll position. Tap Today again to return to the top. Check the last item on every tab clears the floating bar.
+10. Open the account menu and drag its handle down to dismiss it. Confirm a form stays open during the same gesture and that typing keeps the focused field visible.
 
 ### Before submitting to Apple
 

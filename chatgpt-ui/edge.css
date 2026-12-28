@@ -1,0 +1,88 @@
+.edgeTitle{display:none}
+@media(max-width:760px){
+ :root{
+  --edge-ready:1;
+  --edge-top:max(env(safe-area-inset-top,0px),var(--phone-top,0px));
+  --edge-bottom:max(env(safe-area-inset-bottom,0px),var(--phone-bottom,0px));
+  --dock-gap:max(12px,var(--edge-bottom));
+  --edge-veil:rgba(246,246,244,.76);
+  --edge-glass:rgba(255,255,254,.87);
+  --edge-stroke:rgba(20,22,20,.11);
+  --edge-pill:rgba(255,98,34,.115);
+  scroll-padding-block:calc(var(--edge-top) + 70px) calc(var(--dock-gap) + 82px)
+ }
+ :root[data-theme=dark]{
+  --edge-veil:rgba(18,20,18,.72);
+  --edge-glass:rgba(29,31,29,.85);
+  --edge-stroke:rgba(255,255,255,.15);
+  --edge-pill:rgba(255,145,90,.12)
+ }
+ body:not(.entrance) main.wrap{padding-block:calc(var(--edge-top) + 68px) calc(var(--dock-gap) + 98px)}
+ .entrance .entryLayout{padding-top:var(--edge-top);padding-bottom:var(--edge-bottom)}
+ .entrance .entryLayout.welcome{padding-top:max(12px,var(--edge-top))}
+ /* Blur the backdrop alone so the fixed tabs remain relative to the viewport. */
+ html[data-theme] header{
+  position:fixed;inset:0 0 auto;z-index:20;padding-top:var(--edge-top);
+  background:transparent;border:0
+ }
+ header:before{
+  content:'';position:absolute;inset:0 0 -20px;pointer-events:none;
+  background:var(--edge-veil);
+  -webkit-backdrop-filter:blur(21px) saturate(135%);backdrop-filter:blur(21px) saturate(135%);
+  -webkit-mask-image:linear-gradient(black calc(100% - 26px),transparent);
+  mask-image:linear-gradient(black calc(100% - 26px),transparent)
+ }
+ header .top{position:relative;height:68px;gap:6px}
+ header .brand{position:relative;min-width:0;justify-content:flex-start}
+ header .brand img{flex:none}
+ header .edgeTitle{
+  display:block;position:absolute;left:38px;font:800 1.11rem/1.2 Manrope,sans-serif;
+  letter-spacing:-.035em;opacity:0;transform:skew(9deg) translateY(5px)
+ }
+ .edgeCompact header .top{height:54px}
+ .edgeCompact header .brand span:first-of-type{opacity:0;transform:translateY(-4px)}
+ .edgeCompact header .brand img{transform:skew(9deg) scale(.8)}
+ .edgeCompact header .edgeTitle{opacity:1;transform:skew(9deg)}
+ header .top #account{gap:7px}
+ header .top .profile{min-width:44px;min-height:44px}
+ html[data-theme] header .top nav{
+  position:fixed;left:0;right:0;bottom:var(--dock-gap);margin:auto;
+  width:min(448px,calc(100% - 28px));height:68px;padding:5px;gap:0;
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  border:1px solid var(--edge-stroke);border-radius:40px;background:var(--edge-glass);
+  box-shadow:0 7px 24px #0002,0 2px 5px #0001,inset 0 1px #ffffff17;
+  -webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%)
+ }
+ header .top nav:before{
+  content:'';position:absolute;inset:5px auto 5px 5px;
+  width:calc((100% - 10px)/5);border-radius:32px;background:var(--edge-pill);
+  opacity:0;transform:translateX(calc(var(--edge-index,0)*100%));pointer-events:none
+ }
+ header .top nav.edgeSelected:before{opacity:1}
+ header .top nav button{height:100%;width:100%;min-width:0;gap:3px;font-size:clamp(.64rem,2.9vw,.73rem);line-height:1.22}
+ html[data-theme] header .top nav button[aria-current=page]{color:var(--burnt);background:transparent}
+ header .top nav button[aria-current=page]:before{content:none}
+ header .top nav button.active svg{stroke-width:2.5}
+ #toast,#syncNotice,#connectionBar{bottom:calc(var(--dock-gap) + 81px)}
+ #mbPull,#workMark:not([hidden]){top:calc(var(--edge-top) + 12px)}
+ dialog[open]{padding-bottom:calc(20px + var(--edge-bottom))}
+ dialog[open]:not(.mbGym){max-height:min(94dvh,var(--mbVisible,94dvh),calc(100dvh - var(--edge-top) - 8px))}
+ dialog.mbGym[open]{padding-top:var(--edge-top)}
+ @media(max-width:359px){
+  header .top #account{gap:1px}
+  header .edgeTitle{font-size:.91rem;left:31px}
+  html[data-theme] header .top nav{width:calc(100% - 16px);padding-inline:5px}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  html:not(.stillUI) header .top{transition:height .24s var(--ease)}
+  html:not(.stillUI) header .brand :is(img,span){transition:opacity .17s,transform .24s var(--ease)}
+  html:not(.stillUI) header nav:before{transition:transform .32s var(--ease),opacity .16s}
+  html:not(.stillUI) #hero .heroImg img{translate:0 var(--drift,0px);scale:var(--edge-zoom,1)}
+ }
+ @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  html[data-theme] header:before,html[data-theme] header .top nav{
+   background:var(--soft);-webkit-backdrop-filter:none;backdrop-filter:none;mask-image:none
+  }
+  header:before{bottom:0;-webkit-mask-image:none}
+ }
+}

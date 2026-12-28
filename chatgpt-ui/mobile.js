@@ -364,7 +364,7 @@ document.addEventListener('touchend',e=>{
  if(t.top&&dy>95&&dy>2*Math.abs(dx))return mobileRefresh()
  if(Math.abs(dx)<90||Math.abs(dy)>34)return
  const pages=Object.keys(primaryNav),i=pages.indexOf(page),next=pages[i+(dx>0?-1:1)]
- if(i>=0&&next)navigate(next)
+ if(i>=0&&next)mobileTab(next)
 },{passive:true})
 document.addEventListener('focusin',e=>{
  const el=e.target
