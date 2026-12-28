@@ -1,0 +1,34 @@
+.dsPanel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;font-size:14px}
+.dsPanel>.text:first-child{justify-self:start}
+.dsPanel h3,.dsMessage h3{font-size:17px;line-height:1.3;letter-spacing:-.035em;margin:6px 0 0}
+.dsPanel .menuRow,.dsPanel button,.dsPanel p,.dsPanel summary{overflow-wrap:anywhere}
+.dsPanel .menuRow{margin:0;min-height:54px}
+.dsPanel .menuRow>span:nth-child(2){min-width:0}
+.dsPanel small,.dsMessage small{font-size:12px;line-height:1.5;color:var(--tone)}
+.dsPanel .dsTabs{gap:2px}
+.dsPanel .dsTabs button{min-height:42px;font-size:12px}
+.dsPanel details{border:1px solid var(--line);border-radius:18px;padding:14px}
+.dsPanel details[open] summary{margin-bottom:12px}
+.dsPanel summary{cursor:pointer;font-weight:700;line-height:1.5}
+.dsPanel summary small{display:block;margin-left:16px;font-weight:500}
+.dsLine{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:8px 0}
+.dsMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dsMetrics>div{background:var(--raised);padding:14px;border-radius:16px;display:grid;align-content:start;gap:3px}
+.dsMetrics b{font-size:23px;line-height:1.3;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.dsTrend{border-radius:22px;padding:18px;background:#191b19;color:#f7f7f3}
+.dsTrend small,.dsTrend span{color:#c7c9bf;font-size:12px}
+.dsTrend>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.dsTrend strong{font-size:36px;letter-spacing:-.05em}
+.dsTrend .dsChart{margin:14px 0 7px;height:68px;align-items:end;gap:clamp(3px,1vw,6px)}
+.dsChart i{background:#72756e;flex:1;border-radius:5px}
+.dsChart .dsPeak{background:#ff783f}
+.dsTools{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 16px}
+.dsTools button{min-height:42px;flex:1;justify-content:center;gap:6px}
+.dsMessage{border:1px solid var(--line);border-radius:18px;padding:16px;overflow-wrap:anywhere}
+.dsMessage p{font-size:14px;line-height:1.6;white-space:pre-wrap;margin:9px 0 12px}
+.dsMessage>div:not(.dsTools,.between){background:var(--raised);padding:12px;border-radius:12px}
+.dsMessage>div p,.dsMessage .dsTools{margin-bottom:0}
+.dsMessage[hidden]{display:none}
+.dsSearch{display:grid;gap:6px}
+:where(button,summary,a,input,select,textarea):focus-visible{outline:3px solid var(--burnt);outline-offset:2px}
+@media(max-width:420px){.dsTools button{padding-inline:10px;font-size:12px}.dsPanel .dsTabs button{font-size:11.5px}.dsPanel .menuRow{width:100%}}

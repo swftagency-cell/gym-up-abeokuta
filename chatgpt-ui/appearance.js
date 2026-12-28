@@ -130,7 +130,11 @@ function startMark(){
 }
 async function gymFetch(url,options={}){
  const stop=startMark()
- try{return await fetch(url,{...options,signal:options.signal||AbortSignal.timeout(String(url).includes('scan-photo')?60000:20000)})}
+ try{
+  const response=await fetch(url,{...options,signal:options.signal||AbortSignal.timeout(String(url).includes('scan-photo')?60000:20000)})
+  if(response.status>=500&&typeof betaSignal==='function')betaSignal('service')
+  return response
+ }
  finally{stop()}
 }
 function releaseMark(){

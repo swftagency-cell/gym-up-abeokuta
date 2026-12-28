@@ -20,7 +20,7 @@ trait TrainingProgrammes
         $rows = DB::table('training_programmes')->whereNotIn('owner',$blocked)->whereIn('id', $ids->merge($joins->keys()))
             ->when($owner, fn ($q) => $q->orWhere('owner', $owner))->latest('updated_at')->get();
         $stats = $owner ? DB::table('programme_members')->whereIn('programme_id', $rows->where('owner', $owner)->pluck('id'))
-            ->selectRaw("programme_id, count(snapshot) as total, sum(case when status='saved' then 1 else 0 end) as saves, sum(case when status='active' then 1 else 0 end) as active, sum(case when status='finished' then 1 else 0 end) as finished, avg(rating) as rating")
+            ->selectRaw("programme_id, count(snapshot) as total, sum(case when status='saved' then 1 else 0 end) as saves, sum(case when status='active' then 1 else 0 end) as active, sum(case when status='finished' then 1 else 0 end) as finished, sum(case when status='paused' then 1 else 0 end) as paused, sum(completed) as sessions, count(rating) as ratings, avg(rating) as rating")
             ->groupBy('programme_id')->get()->keyBy('programme_id') : collect();
         return $rows->map(function ($p) use ($owner, $stats, $joins) {
             $j = $joins->get($p->id);

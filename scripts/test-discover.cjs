@@ -33,3 +33,24 @@ for(const [i,n] of [0,3,10,25,50,100,200,365].entries()){
  assert.equal(vm.runInContext('currentRank()',ctx),i+1)
 }
 console.log('Experience, following, feed filters and all eight training badges passed')
+
+const counts=[]
+Object.assign(ctx,{window:{addEventListener(){}},scope:'sample',hub:{signed:true},offline:false,appReady:true,page:'Workouts',
+ androidPort:null,bridge:()=>false,localRead:()=>false,controlHeaders:()=>({}),fetch:async(url,options)=>counts.push(JSON.parse(options.body))})
+for(const file of ['desk','beta'])vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../chatgpt-ui/'+file+'.js'),'utf8'),ctx)
+const range=vm.runInContext("deskRange('2027-01-01',14)",ctx)
+assert.equal(range[0],'2026-12-19')
+assert.equal(range.at(-1),'2027-01-01')
+const events=[{subject:'profile',day:range[3],total:'4'},{subject:'other',day:range[3],total:'20'}]
+assert.equal(ctx.deskSeries({events},range,'profile').join(),ctx.deskSeries({days:{[range[3]]:4}},range).join())
+ctx.betaPage()
+assert.equal(counts.length,0)
+ctx.localRead=()=>true
+ctx.betaPage()
+ctx.betaPage()
+ctx.betaSignal('arbitrary message')
+ctx.offline=true
+ctx.betaSignal('media')
+assert.deepEqual(counts.map(c=>c.metric),['ready','train'])
+assert.deepEqual(Object.keys(counts[0]).sort(),['intent','metric','op','platform'])
+console.log('Analytics dates, sparse charts, opt-in, event limits and offline suppression passed')
