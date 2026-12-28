@@ -177,6 +177,7 @@ function showWeek(preview=false){
  const d=list.find(x=>x.date===dt.toLocaleDateString('sv-SE'))
  return '<span class="'+(d?.completed?'complete':d?'booked':'')+'">'+weekNames[(dt.getDay()+6)%7]+'<b>'+(d?.completed?'✓':dt.getDate())+'</b></span>'
  }).join('')}</div>
+ ${!preview&&!state.session&&list.some(x=>!x.completed&&x.date>=key())?btn('guideWeek',I('Sparkle',15)+' Adapt my week','pill wide'):''}
  ${!preview&&list.some(d=>!d.completed&&d.date<key())?btn('coachCatch',I('CalendarDays',16)+'Reschedule missed sessions','pill wide'):''}
  ${list.map(d=>btn('weekPlanDay:'+d.i,'<span><b>'+E(d.title)+'</b><small>'+pretty(d.date)+' · '+d.mins+' min · '+d.moves.length+' exercises'+(d.completed?' · Done':'')+'</small></span>'+I(d.completed?'Check':'ChevronRight',18),'dishOption')).join('')}
  ${note('Last 7 days · '+r.length+' sessions · '+r.reduce((sum,x)=>sum+Number(x.mins),0)+' min logged')}
