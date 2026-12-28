@@ -87,7 +87,7 @@ function loadDevice(){
 async function launch(){
  await sync();restoreActiveTab();mobileCatalogue();loadDevice()
  if(state.checkIn?.day!==key())delete state.checkIn
- appReady=true;document.body.classList.remove('booting');finishSplash()
+ betaStartupTime=performance.now();appReady=true;document.body.classList.remove('booting');finishSplash()
  if(hub.signed){mobileReconcile();save();flushProgress()}
  if(location.hash.startsWith('#Recover/')){
   const [,token,mail]=location.hash.split('/')
@@ -440,6 +440,7 @@ function nextStep(){
  history.replaceState(null,'',location.pathname+'#'+target);route();toast(again?'Preferences saved':'Your dashboard is ready')
 }
 launch().catch(()=>{
+ betaSignal('script')
  const splash=$('#boot')
  if(splash)splash.remove()
  document.body.classList.remove('booting')

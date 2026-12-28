@@ -96,7 +96,7 @@ function pgStudio(){
  const reactions=posts().filter(x=>x.owner===hub.me).reduce((n,x)=>n+(+x.hearts||0)+replies(x.id).length,0)
  const recovery=localRead('programmeDraft',null)
  dialog('Creator Studio',`<div class="pgStudio">${pgTag(E(member(hub.me).name))}
- <div class="row">${btn('ccPage','Creator profile','pill')}${btn('ccStats',I('TrendingUp',16)+' Insights','pill')}${btn('ccVideos','Coach videos','pill')}</div>
+ <div class="row">${btn('ccPage','Creator profile','pill')}${btn('dsInsights',I('TrendingUp',16)+' Insights','pill')}${btn('ccVideos','Coach videos','pill')}</div>
  <div class="pgStats">${[[member(hub.me).followers||0,'Followers'],[sum('active'),'Active enrolments'],[sum('total')?Math.round(100*sum('finished')/sum('total'))+'%':'—','Completion'],[reactions,'Recent reactions & replies']].map(([n,t])=>'<div><b>'+n+'</b><small>'+t+'</small></div>').join('')}</div>
  ${recovery?btn('pgRecover',I('History',16)+'Continue unsaved draft','pill wide'):''}
  ${btn('pgNew',I('Plus',17)+'New programme','primary wide orange')}

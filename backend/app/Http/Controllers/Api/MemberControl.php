@@ -48,7 +48,7 @@ final class MemberControl
         return DB::transaction(function () use ($request,$user,$member,$action,$sid) {
             $u = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($u->session_version === $user->session_version && CurrentUser::resolveExplicit($request),401);
-            if (in_array($action,['betaSubmit','betaInbox','betaMine','betaReply','betaDelete'],true)) {
+            if (in_array($action,['betaSubmit','betaInbox','betaTriage','betaMine','betaReply','betaDelete'],true)) {
                 return (new BetaDesk)->handle($request,$u,$action);
             }
             $row = UserAppState::firstOrNew(['user_id'=>$u->id]);

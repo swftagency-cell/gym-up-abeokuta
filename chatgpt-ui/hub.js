@@ -68,7 +68,10 @@ let requestNo=0,lastFeedAt=0
 async function sync(){
  const ticket=++requestNo
  try{
-  const response=await gymFetch('/api/feed'+(location.hash.startsWith('#Community/post/')?'?post='+encodeURIComponent(location.hash.split('/')[2]):''),{cache:'no-store'})
+  const early=typeof firstFeed!=='undefined'&&firstFeed
+  if(early)firstFeed=null
+  const postLink=location.hash.startsWith('#Community/post/')
+  const response=(early&&!postLink?await early:null)||await gymFetch('/api/feed'+(postLink?'?post='+encodeURIComponent(location.hash.split('/')[2]):''),{cache:'no-store'})
   if(!response.ok)throw new Error()
   const data=await response.json()
   if(ticket===requestNo){
@@ -121,6 +124,8 @@ function detail(x){
  <small class="fulfill">${E(fulfillment(x))}</small><p class="copy">${E(x.description)}</p>${listItem(x.category==='Plans'?'BookOpen':'Package',x.category==='Plans'?'Digital plan':review?'Review pending':x.stock+' in stock',x.terms)}
  ${x.demo?note('Offline example listing · Sign in when online for live ordering.'):''}
  ${mine?btn('xedit:'+x.id,'Manage listing','primary wide'):review?note('Supplement sales are held for NAFDAC regulatory verification before ordering opens.'):bought?btn('xorder:'+bought.id,'View order','primary wide'):x.stock===0?empty('Out of stock'):btn('xcheckout:'+x.id,x.demo?'Try sample checkout':'Request order','primary wide orange')}
+ ${!mine&&!x.demo&&x.status==='Listed'?btn('dsAsk:'+x.id,I('MessageCircle',16)+' Ask seller','pill wide'):''}
+ ${creatorPage(x.owner).verified?'<small class="ccVerified">'+I('BadgeCheck',15)+' Reviewed creator</small>':''}
  ${x.status==='Listed'?btn('xcopy:listing/'+x.id,I('Share2',15)+'Share listing','wide text'):''}${!mine&&!x.demo?btn('xflag:'+x.id,'Report listing','text wide'):''}`)
 }
 function checkout(x){
@@ -159,15 +164,16 @@ function orderDetails(o){
 function selling(){
  let mine=(hub.items||[]).filter(x=>own(x.owner)),orders=sales()
  return head(btn('nav:Marketplace',I('ChevronLeft',16)+'Marketplace','text'),'Seller studio',refresh()+btn('xnew',I('Plus',18)+'New listing','primary tool'))+warning()+
- `<section class="two studio"><div><div class="card"><div class="between"><h2>Listings</h2>${btn('xmember',hub.me?'Edit profile':'Set up profile','pill')}</div>${[...localShop.drafts,...mine].map(x=>`<div class="orderRow">${visual(x)}<span class="grow"><b>${E(x.title)}</b><small>${cash(x.price)} · ${x.status==='Draft'?'Private draft · This device':x.status==='Listed'?'Public':x.status==='Review'?'Awaiting review':E(x.status)}${x.stock!==null?' · '+E(x.stock)+' in stock':''}</small></span>${x.status==='Draft'?btn('xedit:'+x.id,'Resume','pill accent'):circle('xedit:'+x.id,'Pencil','Edit listing')}${x.status==='Draft'?circle('xdrop:'+x.id,'Trash2','Delete draft'):x.status!=='Review'?circle('xarchive:'+x.id,x.status==='Listed'?'EyeOff':'Eye',x.status==='Listed'?'Pause listing':'Relist'):''}</div>`).join('')||`<div class="starter">${photo('duffel')}<h3>Open your storefront</h3>${note('Offer your first training plan or a product from your gym. Save a draft before publishing.') }${btn('xnew','Create listing','primary orange')}</div>`}</div></div>
- <div class="card"><h2>Sales</h2><div class="totals"><div><strong>${orders.filter(o=>o.status==='Requested').length}</strong>New requests</div><div><strong>${orders.filter(o=>['Released','Collected'].includes(o.status)).length}</strong>Fulfilled</div></div>${orders.map(orderRow).join('')||empty('Order requests will appear here.') }${note('Accept a request, coordinate payment in the private order thread and release the plan or arrange pickup.')}</div></section>`
+ `${hub.me?deskShortcuts():''}<section class="two studio"><div><div class="card"><div class="between"><h2>Listings</h2>${btn('xmember',hub.me?'Edit profile':'Set up profile','pill')}</div>${[...localShop.drafts,...mine].map(x=>`<div class="orderRow">${visual(x)}<span class="grow"><b>${E(x.title)}</b><small>${cash(x.price)} · ${x.status==='Draft'?'Private draft · This device':x.status==='Listed'?'Public':x.status==='Review'?'Awaiting review':E(x.status)}${x.stock!==null?' · '+E(x.stock)+' in stock':''}</small></span>${x.status==='Draft'?btn('xedit:'+x.id,'Resume','pill accent'):circle('xedit:'+x.id,'Pencil','Edit listing')}${x.status==='Draft'?circle('xdrop:'+x.id,'Trash2','Delete draft'):x.status!=='Review'?circle('xarchive:'+x.id,x.status==='Listed'?'EyeOff':'Eye',x.status==='Listed'?'Pause listing':'Relist'):''}</div>`).join('')||`<div class="starter">${photo('duffel')}<h3>Open your storefront</h3>${note('Offer your first training plan or a product from your gym. Save a draft before publishing.') }${btn('xnew','Create listing','primary orange')}</div>`}</div></div>
+ <div class="card"><h2>Sales</h2><div class="totals"><div><strong>${orders.filter(o=>o.status==='Requested').length}</strong>New requests</div><div><strong>${orders.filter(o=>['Released','Collected'].includes(o.status)).length}</strong>Fulfilled</div></div>${orders.map(orderRow).join('')||empty('Order requests will appear here.') }${note('Review requests and agree on pickup details in the private order thread.')}</div></section>`
 }
 function listingEditor(x={}){
  let live=x.status&&x.status!=='Draft',cat=x.category||'Plans'
  dialog(live?'Edit listing':x.id?'Review private draft':'New listing',`<form id="xitem" data-id="${x.id||''}">
+ ${live&&x.stock!=null?'<input type="hidden" name="expectedStock" value="'+Number(x.stock)+'">':''}
  ${live?`<input type="hidden" name="category" value="${cat}"><div class="statusline">${cat}</div>`:choose('category','What are you selling?',categories,cat)}
  ${input('Title','title',x.title||'','required minlength="3" maxlength="60" placeholder="e.g. Four-week strength plan"')}
- <div class="fields">${input('Price (₦)','price',x.price||'','type="number" min="1" max="100000000" required')}<label id="quantity">Available stock<input name="stock" value="${x.stock??1}" min="1" max="9999" type="number"></label></div>
+ <div class="fields">${input('Price (₦)','price',x.price||'','type="number" min="1" max="100000000" required')}<label id="quantity">Available stock<input name="stock" value="${x.stock??1}" min="${live?0:1}" max="9999" type="number"></label></div>
  ${area('Public description','description',x.description,900,12,'What’s included? Who is it for?')}
  ${area('Delivery and terms','terms',x.terms,400,5,'Access period or pickup area, timing and returns')}
  <div id="program">${area('Private plan · one step per line','content',x.content,10000,20,'Week 1 · Session A…\nWeek 1 · Session B…')}${note('Buyers see these instructions only after you release their order.')}</div>
@@ -247,7 +253,7 @@ function hubAction(a,id){task(async()=>{
  case 'xdraft':{
   const form=$('#xitem');if(!form.reportValidity())return
   await saveDraft(form);finishHub('Private draft saved on this device');break}
- case 'xorders':await sync();render();dialog('Orders',`<h3>Purchases</h3>${purchases().map(orderRow).join('')||empty('No purchases yet.')}<h3>Sales</h3>${sales().map(orderRow).join('')||empty('No requests yet.')}${btn('xstudio','Seller studio','primary wide')}`);break
+ case 'xorders':await sync();render();dialog('Orders',`${hub.me?btn('dsInbox:sent',I('MessageCircle',16)+'My enquiries','pill wide'):''}<h3>Purchases</h3>${purchases().map(orderRow).join('')||empty('No purchases yet.')}<h3>Sales</h3>${sales().map(orderRow).join('')||empty('No requests yet.')}${btn('xstudio','Seller studio','primary wide')}`);break
  case 'xpay':case 'xverify':{
   const r=await gymFetch('/api/checkout/'+encodeURIComponent(id)+(a==='xverify'?'/verify':''),{method:'POST',headers:{Accept:'application/json','X-Gym-Profile':scope}})
   if(!r.ok){orderDetails(o);throw Error(a==='xpay'?'Could not open test checkout. Try again.':'Payment not confirmed. Check again after checkout.')}

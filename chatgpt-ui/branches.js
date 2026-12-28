@@ -96,6 +96,7 @@ function clubManage(id){
  dialog(E(g.name),clubWrap(btn('brDesk','All branches','text')+
  clubStat([[stats.viewers||0,'Visitors'],[stats.total||0,'Check-ins'],[stats.members||0,'Crew']])+
  note('Unique signed-in visitors · Check-ins this month')+
+ btn('dsAttendance:'+id,I('TrendingUp',16)+' Attendance insights','pill wide')+
  btn('brCode:'+id,I('QrCode',17)+'Display check-in QR','primary orange wide')+
  `<div class="branchTools">${btn('brEdit:'+id,'Edit profile','pill')}${btn('brCrew:'+id,'Crew','pill')}${btn('gym:'+id,'Public view','pill')}</div>`+
  clubSection('Make an announcement',clubForm('announce',id,area('Public branch update','body','',500,1),'Publish'))+

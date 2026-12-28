@@ -7,6 +7,11 @@
   <link rel="apple-touch-icon" href="/gymup.png">
   <meta name="theme-color" content="#f6f6f4">
   <script>
+    // Start the initial feed alongside the interface assets. Never persist it.
+    let firstFeed = null
+    if (!location.hash.startsWith('#Community/post/') && !location.hash.startsWith('#Recover/') && window.AbortSignal?.timeout) {
+      firstFeed = fetch('/api/feed', {cache:'no-store',signal:AbortSignal.timeout(20000)}).catch(()=>null)
+    }
     // Set color and motion before CSS loads, including on the welcome screen.
     (() => {
       const root = document.documentElement
@@ -43,6 +48,7 @@
   <link rel="stylesheet" href="mobile.css">
   <link rel="stylesheet" href="recovery.css">
   <link rel="stylesheet" href="season.css">
+  <link rel="stylesheet" href="desk.css">
 </head>
 <body class="booting">
   <div id="boot" role="status" aria-label="Loading Gym Up">
@@ -92,6 +98,8 @@
   <script src="guidance.js"></script>
   <script src="kitchen.js"></script>
   <script src="studio11.js"></script>
+  <script src="desk.js"></script>
+  <script src="beta.js"></script>
   <script src="finish.js"></script>
 </body>
 </html>

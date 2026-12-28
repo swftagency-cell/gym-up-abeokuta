@@ -42,7 +42,7 @@ function render(){
  document.body.classList.remove('entrance')
  headerView()
  main.innerHTML=({Settings:settingsPage,Dashboard:personalDashboard,Today:home,Workouts:workouts,Nutrition:nutritionPage,Discover:discover,Community:community,Creators:creators,Marketplace:marketplace})[page]()
- shelfTitle();if(page==="Dashboard")explorePoint(pickedDay)
+ betaPage();shelfTitle();if(page==="Dashboard")explorePoint(pickedDay)
 }
 function streak(){let n=0,i=state.workouts.some(w=>w.day===key())?0:1;while(state.workouts.some(w=>w.day===key(-i++)))n++;return n}
 const logButton=()=>btn('log',I('Plus',19)+'Log workout','primary','Log workout')
@@ -124,6 +124,8 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('ds'))return deskAction(a,arg)
+ if(a.startsWith('bs'))return betaAction(a,arg)
  if(a.startsWith('guide'))return guideAction(a,arg)
  if(a.startsWith('kit11'))return kitchenAction(a,arg)
  if(a.startsWith('show11'))return showAction(a,arg)
@@ -220,6 +222,7 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id==='dsForm')return task(()=>deskSubmit(form.dataset.kind,id,f))
  if(form.id==='kitchenRecipe')return saveRecipe(f)
  if(form.id==='recipePortion')return plateStart([batchRow(state.cookbook[+id],+f.amount)],'Recipe · Per serving','MANUAL')
  if(form.id==='mbCheck')return mobileResults(f)

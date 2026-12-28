@@ -110,6 +110,8 @@ class AccountController extends Controller
         $payload = Camel::keys([
             'saved_library' => array_intersect_key(UserAppState::where('user_id',$user->id)->first()?->state_json ?? [], array_flip(['trainingWeek','usualMeals','profileHidden'])),
             'preferences' => MemberProgress::preferences(UserAppState::where('user_id', $user->id)->first()?->state_json ?? []),
+            'marketplace_enquiries' => $memberId ? \Illuminate\Support\Facades\DB::table('listing_questions')
+                ->where('buyer',$memberId)->orWhere('seller',$memberId)->get(['listing','sent','question','answered','answer'])->toArray() : [],
             'marketplace_orders' => $memberId ? HubOrder::where('buyer', $memberId)->orWhere('seller', $memberId)->get()->map(function ($order) use ($memberId) {
                 if ($order->buyer === $memberId && $order->status !== 'Released') {
                     $order->content = null;

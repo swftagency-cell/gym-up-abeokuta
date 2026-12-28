@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  */
 class ChatGptHubController extends Controller
 {
-    use TrainingRooms, CreatorCircles, TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
+    use StudioDesk, TrainingRooms, CreatorCircles, TrainingProgrammes, GymBranches, DiscoveryTools, CommunityAccess;
 
     public function feed(Request $request): JsonResponse
     {
@@ -401,6 +401,8 @@ class ChatGptHubController extends Controller
         $op = (string) $request->input('op', '');
         $myMember = HubMember::where('user_id', $user->id)->first();
 
+        if ($op === 'desk') return $this->studioDesk($request, $user, $myMember);
+
         if ($op === 'control') {
             return app(MemberControl::class)->handle($request, $user, $myMember);
         }
@@ -726,7 +728,8 @@ class ChatGptHubController extends Controller
                 'category' => ['required', Rule::in(['Plans', 'Equipment', 'Accessories', 'Apparel', 'Supplements'])],
                 'title' => ['required', 'string', 'min:3', 'max:60'],
                 'price' => ['required', 'numeric', 'min:1', 'max:100000000'],
-                'stock' => ['nullable', 'numeric', 'min:1', 'max:9999'],
+                'stock' => ['nullable', 'integer', 'min:0', 'max:9999'],
+                'expectedStock' => ['nullable','integer','between:0,9999'],
                 'pickupArea' => ['nullable', 'string', 'max:120'],
                 'shipsNationwide' => ['sometimes', 'boolean'],
                 'description' => ['required', 'string', 'min:12', 'max:900'],
@@ -735,36 +738,43 @@ class ChatGptHubController extends Controller
                 'image' => ['nullable', 'string'],
             ]);
 
-            $existing = ! empty($validated['id']) ? HubItem::find($validated['id']) : null;
-            if ($existing && $existing->owner !== $myMember->id) {
-                return response()->json(['error' => 'Cannot edit another seller’s listing.'], 403);
-            }
+            return DB::transaction(function () use ($request,$validated,$myMember,$user) {
+                $existing = ! empty($validated['id']) ? HubItem::lockForUpdate()->findOrFail($validated['id']) : null;
+                if ($existing && $existing->owner !== $myMember->id) {
+                    return response()->json(['error' => 'Cannot edit another seller’s listing.'], 403);
+                }
 
-            $photoId = $this->storePictureIfPresent($user->id, $validated['image'] ?? null) ?? $existing?->photo;
-            $isPlan = $validated['category'] === 'Plans';
-            // Blueprint p.11 (NAFDAC): Supplements automatically held in Review!
-            $status = $validated['category'] === 'Supplements' ? 'Review' : ($existing?->status === 'Archived' ? 'Archived' : 'Listed');
+                if ($existing && $existing->stock !== null) {
+                    // Older clients may still edit a title without sending an inventory snapshot.
+                    $expected = $validated['expectedStock'] ?? $validated['stock'] ?? $existing->stock;
+                    abort_if($existing->stock !== (int)$expected,409,'Stock changed. Refresh this listing before editing.');
+                }
+                $photoId = $this->storePictureIfPresent($user->id, $validated['image'] ?? null) ?? $existing?->photo;
+                $isPlan = $validated['category'] === 'Plans';
+                // Blueprint p.11 (NAFDAC): Supplements automatically held in Review!
+                $status = $validated['category'] === 'Supplements' ? 'Review' : ($existing?->status === 'Archived' ? 'Archived' : 'Listed');
 
-            $item = HubItem::updateOrCreate(
-                ['id' => $existing?->id ?? strtolower((string) Str::ulid())],
-                [
-                    'owner' => $myMember->id,
-                    'category' => $validated['category'],
-                    'title' => trim($validated['title']),
-                    'price' => (int) round((float) $validated['price']),
-                    'pickup_area' => $isPlan ? null : ($request->exists('pickupArea') ? ($validated['pickupArea'] ?? null) : $existing?->pickup_area),
-                    'ships_nationwide' => !$isPlan && ($validated['shipsNationwide'] ?? $existing?->ships_nationwide ?? false),
-                    'stock' => $isPlan ? null : (int) ($validated['stock'] ?? 1),
-                    'description' => trim($validated['description']),
-                    'terms' => trim($validated['terms']),
-                    'content' => $isPlan ? trim((string) ($validated['content'] ?? '')) : null,
-                    'photo' => $photoId,
-                    'pic' => $existing?->pic,
-                    'status' => $status,
-                ]
-            );
+                $item = HubItem::updateOrCreate(
+                    ['id' => $existing?->id ?? strtolower((string) Str::ulid())],
+                    [
+                        'owner' => $myMember->id,
+                        'category' => $validated['category'],
+                        'title' => trim($validated['title']),
+                        'price' => (int) round((float) $validated['price']),
+                        'pickup_area' => $isPlan ? null : ($request->exists('pickupArea') ? ($validated['pickupArea'] ?? null) : $existing?->pickup_area),
+                        'ships_nationwide' => !$isPlan && ($validated['shipsNationwide'] ?? $existing?->ships_nationwide ?? false),
+                        'stock' => $isPlan ? null : (int) ($validated['stock'] ?? $existing?->stock ?? 1),
+                        'description' => trim($validated['description']),
+                        'terms' => trim($validated['terms']),
+                        'content' => $isPlan ? trim((string) ($validated['content'] ?? '')) : null,
+                        'photo' => $photoId,
+                        'pic' => $existing?->pic,
+                        'status' => $status,
+                    ]
+                );
 
-            return response()->json(['ok' => true, 'id' => $item->id]);
+                return response()->json(['ok' => true, 'id' => $item->id]);
+            });
         }
 
         if ($op === 'archive') {
