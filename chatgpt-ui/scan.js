@@ -167,12 +167,14 @@ async function lookupBarcode(code){
 async function analyzeHintOnly(hint){
 
  if(!hint)return toast('Enter the foods in your meal first')
+ const local=localDescription(hint)
+ if(local.rows.length&&!local.missing.length)return plateStart(local.rows,'On-device · Description','LOCAL_LIBRARY')
  dialog('Estimating meal',inlineLoader()+note('Checking the foods and portions…')+btn('dishBuild','Build a plate instead','pill'))
  const waiting=$('#modalTitle')
  const ai=(mobileDisconnected()||profileOptions().localAI)?null:await gymFetch('/api/nutrition/scan-photo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mealHint:hint})}).then(r=>r.ok?r.json():null).catch(()=>null)
  if(!waiting.isConnected)return
  if(ai?.items?.length)return estimatePlate(ai)
- const {rows,missing}=localDescription(hint)
+ const {rows,missing}=local
  plateStart(rows,rows.length?'On-device · Description':'No reliable match','LOCAL_LIBRARY','',missing)
 }
 function captureChoices(){
@@ -205,6 +207,26 @@ document.addEventListener('visibilitychange',()=>{
  if(frame)frame.outerHTML=note('Camera paused')+btn($('#barcodeResult')?'bcam':'camera','Restart camera','primary wide')
  $('[data-do="capture"]')?.remove()
 })
+function inspectRegion(net,refs,canvas){
+  const [scores,vec,colors]=tf.tidy(()=>{
+   const pixels=tf.image.resizeBilinear(tf.browser.fromPixels(canvas),[224,224],true)
+   const [prediction,features]=net.predict(pixels.toFloat().div(127.5).sub(1).expandDims())
+   return [prediction.dataSync(),features.dataSync(),histogram(pixels.dataSync())]
+  })
+  const sorted=Array.from(scores.keys()).sort((a,b)=>scores[b]-scores[a])
+  const norm=Math.hypot(...vec)||1
+  const local=refs.map(([rid,v,h])=>{
+   const similarity=v.reduce((sum,x,j)=>sum+x*vec[j],0)/(norm*10000)
+   const color=h.reduce((sum,x,j)=>sum+x*colors[j],0)
+   return {id:rid,score:similarity*.85+color*.15}
+  }).sort((a,b)=>b.score-a.score)
+  const best=local[0],hit=sorted[0]
+  const margin=best.score-(local.find(x=>x.id!==best.id)?.score??best.score)
+  const match=foods[hit]&&scores[hit]>.65&&best.score<.80?String(hit):best.score>.76&&margin>.065?best.id:''
+  const suggestions=best.score>.59?[...new Set(local.filter(x=>x.score>best.score-.14).map(x=>x.id))].slice(0,3):
+   foods[hit]&&scores[hit]>.38?[String(hit)]:[]
+  return {match,suggestions}
+}
 async function analyze(img){
  if($('#cloudPhoto'))captureChoices()
  const label=labelScan&&!(mobileDisconnected()||profileOptions().localAI),hintVal=plateHint,allowCloud=label||cloudPhoto&&!(mobileDisconnected()||profileOptions().localAI)
@@ -216,7 +238,7 @@ async function analyze(img){
  full.getContext('2d').drawImage(img,0,0,full.width,full.height)
  const dataUrl=full.toDataURL('image/jpeg',.86)
  stopCamera();const id=scanId
- dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${inlineLoader()}${note('Looking for a match…')}${btn('food','Add manually','text wide')}</div>`)
+ dialog('Scanning food…',`<div class="scanFrame"><img alt="Your food" src="${dataUrl}"></div><div id="match">${inlineLoader()}<p id="regionStatus" aria-live="polite">Looking for a match…</p>${btn('food','Add manually','text wide')}</div>`)
 
  // Share a photo only with consent. Use the local model if the service cannot match it.
  const ai=!allowCloud?null:await gymFetch('/api/nutrition/scan-photo',{
@@ -235,25 +257,23 @@ async function analyze(img){
  let match='',suggestions=[]
  try{
   const {net,refs}=await loadNet();if(scanId!==id)return
-  const [scores,vec,colors]=tf.tidy(()=>{
-   const pixels=tf.image.resizeBilinear(tf.browser.fromPixels(canvas),[224,224],true)
-   const [prediction,features]=net.predict(pixels.toFloat().div(127.5).sub(1).expandDims())
-   return [prediction.dataSync(),features.dataSync(),histogram(pixels.dataSync())]
-  })
-  const sorted=Array.from(scores.keys()).sort((a,b)=>scores[b]-scores[a])
-  const norm=Math.hypot(...vec)||1
-  const local=refs.map(([rid,v,h])=>{
-   const similarity=v.reduce((sum,x,j)=>sum+x*vec[j],0)/(norm*10000)
-   const color=h.reduce((sum,x,j)=>sum+x*colors[j],0)
-   return {id:rid,score:similarity*.85+color*.15}
-  }).sort((a,b)=>b.score-a.score)
-  const best=local[0],hit=sorted[0]
-  if(foods[hit]&&scores[hit]>.65&&best.score<.80)match=String(hit)
-  else if(best.score>.76&&best.score-(local.find(x=>x.id!==best.id)?.score??best.score)>.065)match=best.id
-  else if(best.score>.59){
-   suggestions=[...new Set(local.filter(x=>x.score>best.score-.14).map(x=>x.id))].slice(0,3)
-
-  }else if(foods[hit]&&scores[hit]>.38)suggestions=[String(hit)]
+  const whole=inspectRegion(net,refs,canvas)
+  match=whole.match;suggestions=whole.suggestions
+  const hits=new Set(match?[match]:[])
+  const part=document.createElement('canvas')
+  part.width=part.height=224
+  const context=part.getContext('2d')
+  for(const [i,[x,y]] of [[0,0],[1,0],[0,1],[1,1]].entries()){
+   if(scanId!==id||!$('#match'))return
+   $('#regionStatus').textContent='Checking plate · '+(i+1)+' of 4'
+   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
+   if(scanId!==id||!$('#match'))return
+   const size=Math.round(d*.6)
+   context.drawImage(full,x*(full.width-size*scale),y*(full.height-size*scale),size*scale,size*scale,0,0,224,224)
+   const hit=inspectRegion(net,refs,part).match
+   if(hit&&foods[hit])hits.add(hit)
+  }
+  if(hits.size>1||!match&&hits.size){suggestions=[...hits];match=''}
  }catch{suggestions=[]}
 
  if(scanId!==id||!$('#match'))return

@@ -62,6 +62,7 @@ function coachForm(s=coachToday(),msg='',ask=''){
  dialog('Today’s coach',`<form id="coachForm">
  <div class="between">${pgTag(E(s.level))}${btn('coachReview',I('TrendingUp',15)+' Weekly check-in','text')}</div>
  ${btn('rcReview',I('HeartPulse',15)+'Daily readiness · '+readiness().title,'text wide')}
+ ${btn('jrAsk',I('MessageCircle',16)+' Ask coach','pill wide')}
  ${note(last?'Last tracked session · '+E(last.title)+' on '+pretty(last.day)+(light?'. A lighter session is selected.':''):'Start with a session built around your goal, time and available equipment.')}
  <div class="weekAssist"><label>What would fit today?<input id="coachAsk" maxlength="240" placeholder="20 minutes at home, upper body" value="${E(ask)}"></label>
  <small>${coachOnline()?'Only your words are sent for interpretation by Gym Up and Gemini. Leave out personal details.':'Uses on-device suggestions.'}</small>
@@ -116,12 +117,13 @@ function coachShow(){
  const groups=[...new Set(day.moves.map(m=>pgMove(m.name).muscle))]
  const planned=state.trainingWeek?.days.find(d=>!d.completed&&d.date===key())
  dialog('Session preview',`<div class="weekSheet">
- ${pgTag(day.mins+' min · '+E(s.kit)+' · '+E(s.pace))}<h3>${E(day.title)}</h3>
+ ${pgTag(day.mins+' min'+(day.mins<+s.minutes?' of '+s.minutes+' available':'')+' · '+E(s.kit)+' · '+E(s.pace))}<h3>${E(day.title)}</h3>
  ${note(E(day.reason))}
  <div class="coachTags">${groups.map(x=>'<span>'+E(x)+'</span>').join('')}</div>
- ${day.moves.map((m,i)=>btn('coachFilm:'+i,demoThumb(m.name)+'<span><b>'+E(m.name)+'</b><small>'+pgDose(m)+(m.rest?' · '+m.rest+'s rest':'')+'</small><small>'+E(m.cue||'')+'</small></span>','movement filmRow')).join('')}
+ ${day.moves.map((m,i)=>'<div class="gMove">'+btn('coachFilm:'+i,demoThumb(m.name)+'<span><b>'+E(m.name)+'</b><small>'+pgDose(m)+(m.rest?' · '+m.rest+'s rest':'')+'</small><small>'+E(m.cue||'')+'</small></span>','movement filmRow')+btn('guideSwap:'+i,'Swap','text','Swap '+E(m.name))+'</div>').join('')}
  ${planned?note('Scheduled today · '+E(planned.title)+'. Replace it for this workout or train separately.')+btn('coachReplace','Start instead of scheduled session','primary wide orange'):''}
  ${btn('coachGo',planned?'Train separately':'Start workout',planned?'pill wide':'primary wide orange')}
+ ${jThread.length?btn('guideResume','Back to conversation','text wide'):''}
  ${btn('coachEdit','Adjust session','text wide')}</div>`)
 }
 function coachAction(a,arg){
@@ -163,7 +165,10 @@ function coachReview(){
   areas.length?areas[0][0]+' got the most work. Your next full-body suggestion gives less-trained groups priority.':'Track individual sets for a breakdown by muscle group.'
  dialog('Training check-in',`<div class="weekSheet">${pgTag('Last 7 days')}<h3>${labelCount(logs.length,'session')} · ${minutes(logs)} min</h3>
  <small>${previous.length?(trend>0?'+':'')+trend+' min vs the preceding week':'Log another week for a comparison'}</small>
+ ${guideStats()}
  ${note(E(next))}
+ ${note(E(jMeals(jRange(state.meals,key(-6)))))}
+ ${w&&!state.session?btn('guideWeek','Adapt my week','pill wide'):''}
  ${areas.length?'<h3>Completed sets</h3>'+areas.map(([name,n])=>'<div class="coachBar"><b>'+E(name)+'</b><span><i style="width:'+100*n/areas[0][1]+'%"></i></span>'+n+'</div>').join(''):''}
  ${last?note('Latest tracked session · '+pretty(last.day)+' · '+E(last.title)+(coachEffort(last)?' · '+E(coachEffort(last)):'')):''}
  ${missed&&!state.session?btn('coachCatch','Review missed sessions','pill wide'):''}

@@ -1,0 +1,47 @@
+.gPanel{display:grid;gap:12px;min-width:0}
+.gPanel article{padding:16px;border:1px solid var(--line);border-radius:18px;font-size:14px;line-height:1.55}
+.gPanel article h3,.gSummary h3,.gPlayer h2{margin:4px 0;letter-spacing:-.035em}
+.gPanel article p,.gPlayer p,.gSummary p{margin:4px 0 10px;color:var(--tone);line-height:1.45;font-size:14px}
+.gRow,.gMove,.gControls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gRow{font-size:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.gRow b{overflow-wrap:anywhere}
+.gRow small{flex:none}
+.gMove>.movement{min-width:0;flex:1;margin:0}
+.gMove>.text{flex:none;color:var(--burnt);min-height:44px}
+.gGraph{display:flex;height:118px;align-items:flex-end;justify-content:space-between;background:var(--raised);border-radius:18px;padding:14px;margin:12px 0}
+.gGraph div{display:grid;justify-items:center;gap:5px;font-size:11px;color:var(--tone);width:13%}
+.gGraph i{width:min(25px,85%);border-radius:5px;background:var(--tone)}
+.gGraph div:last-child i{background:var(--orange)}
+.gSummary{background:var(--raised);padding:18px;border-radius:18px;display:block;font-weight:600;font-size:14px;line-height:1.5}
+.gSummary h3{font-size:28px}
+.gSummary p{margin:0;font-weight:400}
+.gTabs{display:flex;background:var(--raised);border-radius:15px;padding:4px;gap:2px}
+.gTabs button{flex:1;min-width:0;padding:10px 4px;color:var(--tone);border-radius:11px;font-size:13px}
+.gTabs button.chosen{background:var(--surface);color:var(--ink);box-shadow:0 2px 5px #0001}
+.card.kitchenEntry{padding:6px 16px}
+.jrAnswer .pill{margin:10px 8px 0 0}
+#plateReview [hidden]{display:none}
+#match #regionStatus{text-align:center;color:var(--tone);font-size:14px}
+.gTray{min-width:0;max-width:100%;margin:8px 0 16px;overflow:hidden;font-size:15px}
+.gRail{display:flex;gap:9px;scrollbar-width:none;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 0}
+.gStill{display:flex;position:relative;background:var(--surface);border:1px solid var(--line);flex:0 0 clamp(127px,35%,166px);height:133px;border-radius:17px;scroll-snap-align:start;overflow:hidden;flex-direction:column;justify-content:flex-end;text-align:left;align-items:start;padding:10px;gap:4px}
+.gStill>img{position:absolute;top:0;left:0;width:100%;height:76px;object-fit:cover}
+.gStill>svg{position:absolute;top:9px;right:9px;color:white;background:#151615b8;padding:6px;width:25px;height:25px;border-radius:100%}
+.gStill b,.gStill small{display:block;width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:13px}
+.gStill small{font-size:11px;color:var(--tone)}
+.gPlayer{display:grid;gap:10px;min-width:0}
+.gPlayer video{width:100%;height:clamp(170px,46dvh,560px);border-radius:20px;background:#101110;object-fit:contain;display:block}
+.gPlayer .between{margin:0;gap:8px}
+.gPlayer h2{font-size:22px}
+.gPlayer p{min-height:2.9em;margin:0}
+.gPlayer .text{gap:6px;overflow-wrap:anywhere}
+.gControls .primary{flex:1}
+.gCard{display:block;border-radius:20px;width:100%;max-width:48dvh;margin:0 auto 12px}
+@media(prefers-reduced-motion:reduce){.scanFrame:after{animation:none}}
+.stillUI .scanFrame:after{animation:none}
+.gPrev svg{transform:rotate(180deg)}
+.gMove+.gMove{margin-top:7px}
+.gPanel article>div{padding-top:6px}
+.gPanel summary{font-size:14px;color:var(--burnt);cursor:pointer}
+#match .visionChoice{padding-inline:12px;margin:5px 0;gap:10px}
+@media(max-width:380px){.gMove .filmThumb{width:48px;min-width:48px}.gMove{gap:7px}.gPlayer video{height:37dvh}}

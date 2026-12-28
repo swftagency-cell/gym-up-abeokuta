@@ -121,10 +121,10 @@ function jReport(month=key().slice(0,7)){
  text(n,x,y,typeof n==='string'?52:76);text(t,x,y+45,29,'#c9cbc5')
  })
 }
-async function jShare(download){
- const canvas=$('#jrCanvas'),blob=await new Promise(resolve=>canvas.toBlob(resolve))
+async function jShare(download,canvas=$('#jrCanvas'),period=$('[name=jrMonth]').value){
+ const blob=await new Promise(resolve=>canvas.toBlob(resolve))
  if(!blob||!canvas.isConnected)return
- const file=new File([blob],'gym-up-'+$('[name=jrMonth]').value+'.png',{type:'image/png'})
+ const file=new File([blob],'gym-up-'+period+'.png',{type:'image/png'})
  if(!download&&navigator.canShare?.({files:[file]})){
   try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}
  }
@@ -203,7 +203,7 @@ async function jImage(form,f){
 
 function jMeals(rows){
  const days=new Set(rows.map(r=>r.day)).size
- return days?days+' logged days · '+val(Math.round(sum(rows,'kcal')/days))+' kcal and '+val(Math.round(sum(rows,'p')/days))+' g protein per logged day':'No meals recorded'
+ return days?days+(days===1?' logged day · ':' logged days · ')+val(Math.round(sum(rows,'kcal')/days))+' kcal and '+val(Math.round(sum(rows,'p')/days))+' g protein per logged day':'No meals recorded'
 }
 function jPlateau(logs){
  const exercises=new Map()
@@ -233,8 +233,8 @@ function jIntent(t){
 let jThread=[],jSettings={},jContext=false
 function jChat(fresh=false){
  if(fresh){jThread=[];jSettings={...prefs().coachDefaults};jContext=false}
- const content=jThread.map((r,i)=>'<div class="jrQuestion">'+E(r.q)+'</div><div class="jrAnswer">'+E(r.answer)+(r.link?btn(r.link==='settings'?'jrSettings:'+i:r.link,r.cta+I('ChevronRight',16),'text'):'')+'</div>').join('')
- dialog('Ask coach','<div class="jrChat" aria-live="polite">'+(content||'<h3>What would help today?</h3>')+'</div>'+
+ const content=jThread.map((r,i)=>'<div class="jrQuestion">'+E(r.q)+'</div><div class="jrAnswer">'+E(r.answer)+(r.settings?btn('guidePlan:'+i,'Preview workout','pill'):'')+(r.link?btn(r.link==='settings'?'jrSettings:'+i:r.link,r.cta+I('ChevronRight',16),'text'):'')+'</div>').join('')
+ dialog('Ask coach','<div class="jrChat" aria-live="polite">'+(content||'<h3>What would help today?</h3><p>Try “Upper body at home”, then “Make it shorter” or “Why?”</p>')+'</div>'+
  '<div class="jrPrompts">'+['Weekly review','Muscle balance','Meal ideas','Nutrition trends','20 min at home','Missed workouts'].map((q,i)=>btn('jrQuestion:'+i,q,'pill')).join('')+'</div>'+
  '<form id="jrChat"><label>Ask a question<input maxlength="240" name="question" required placeholder="What muscles have I neglected?"></label>'+
  '<label class="jrCheck"><input type="checkbox" name="context" '+(jContext?'checked':'')+'>Use my workouts and meals for this chat</label>'+
@@ -244,7 +244,9 @@ function jChat(fresh=false){
 }
 async function jQuestion(form,text){
  const t=text.toLowerCase(),context=form.elements.context.checked
- let intent=jIntent(t),patch={}
+ const follow=jThread.findLast(r=>r.settings)?.settings
+ let intent=/^(why|explain|how come)\b/.test(t)&&follow?'why':/adapt.*week|adjust.*week|update.*plan/.test(t)?'adapt':jIntent(t),patch={}
+ if(follow&&/shorter|longer|instead|just |make it|same .*but|without equipment/.test(t)&&!intent)intent='session'
  if(coachOnline()&&(!intent||intent==='session')){
   try{
    const res=await gymFetch('/api/update',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json','x-gym-up':'1','X-Gym-Profile':scope},body:JSON.stringify({op:'workout_preferences',request:text})})
@@ -257,7 +259,15 @@ async function jQuestion(form,text){
  delete patch.intent
  if(!intent&&Object.keys(patch).length)intent='session'
  let answer='Try a training request with time and equipment, a weekly review or a question about nutrition trends.',link,cta,settings
- if(['balance','records','review','nutrition','schedule'].includes(intent)&&!context){
+ if(intent==='why'){
+  settings={...follow}
+  const why=follow.pace==='Recovery'?'Recovery keeps the plan focused on mobility.':follow.pace==='Light'?'Light effort reduces the number of sets.':'Your experience level sets the starting volume.'
+  answer='I used your '+follow.minutes+'-minute limit and '+follow.kit.toLowerCase()+' equipment preference. '+why+(context?' '+readiness().reasons.join(' '):'')
+  link='settings';cta='Review settings'
+ }else if(intent==='adapt'){
+  answer=context?'I can review your remaining sessions against your check-in, effort and available equipment. You choose which plan to keep.':'Turn on workout and meal context for a personalised review.'
+  if(context){link='guideWeek';cta='Review week'}
+ }else if(['balance','records','review','nutrition','schedule'].includes(intent)&&!context){
   answer='Turn on “Use my workouts and meals” below and ask again for a personal summary.'
  }else if(intent==='nutrition'){
   answer='Last 30 days · '+jMeals(jRange(state.meals,key(-29)))+'. Previous 30 · '+jMeals(jRange(state.meals,key(-59),key(-30)))+'. Partial logs can affect averages.'
@@ -292,6 +302,12 @@ async function jQuestion(form,text){
   link=others.length?'movement:'+others[0].id:'nav:Workouts';cta=others.length?'View demonstration':'Open Train'
  }else if(intent==='session'){
   const next={...patch,...quickWeek(t)}
+  const oldMinutes=follow?.minutes||weekDefaults().minutes
+  if(follow&&/shorter|longer/.test(t)){
+   const delta=Number(t.match(/(\d+)\s*min/)?.[1]||5)
+   next.minutes=Math.max(10,Math.min(60,oldMinutes+(/shorter/.test(t)?-delta:delta)))
+  }
+  if(/without equipment|no weights|no dumbbells/.test(t))next.kit='Bodyweight'
   if(/full body/.test(t))next.area='Full body'
   if(/upper|arms/.test(t))next.area='Upper body'
   if(/lower|legs/.test(t))next.area='Lower body'
@@ -302,8 +318,9 @@ async function jQuestion(form,text){
   if(next.place==='Home'&&!next.kit)next.kit='Bodyweight'
   if(next.area&&!next.focus)next.focus='Build strength'
   jSettings={...jSettings,...next}
-  settings={...weekDefaults(),area:'Full body',pace:context?coachMode():'Steady',...jSettings}
-  answer=[settings.minutes+' min',settings.kit,settings.area,settings.pace].join(' · ')+'. Change a detail here or review in the session planner. The planner uses recent training to adjust sets.'
+  settings={...weekDefaults(),area:context&&readiness().area||'Full body',pace:context?coachMode():'Steady',...jSettings}
+  if(settings.pace==='Recovery')settings.focus='Improve mobility'
+  answer=['Up to '+settings.minutes+' min',settings.kit,settings.area,settings.pace].join(' · ')+'. Change a detail here or review in the session planner. The planner uses recent training to adjust sets.'
   link='settings';cta='Review settings'
  }
  jThread=[...jThread.slice(-7),{q:text,answer,link,cta,settings}]
@@ -331,7 +348,7 @@ function jAction(a,id){
  case 'jrQuestion':return task(()=>jQuestion($('#jrChat'),document.querySelectorAll('.jrPrompts button')[+id].textContent))
  case 'jrSettings':return coachForm(jThread[+id].settings)
  case 'jrForget':delete state.personal.coachDefaults;save();render();return jChat(true)
- case 'jrMeal':return plateStart(jIdeas[+id].foods.map(k=>plateFood(k)),'Meal idea · Check portions')
+ case 'jrMeal':return plateStart(kitchenIdeas[+id].foods.map(k=>plateFood(k)),'Meal idea · Check portions')
  }
 }
 function jSubmit(form,f){
@@ -372,12 +389,13 @@ const jIdeas=[
  {name:'Rice & grilled fish',foods:['rice','fish']}
 ]
 function jIdea(text,context){
- const options=jIdeas.map((m,id)=>({...m,id,totals:plateSum(m.foods.map(k=>plateFood(k)))}))
- const named=options.find(m=>m.foods.some(k=>text.split(/[^a-z]+/).includes(k)))
+ const options=kitchenIdeas.map((m,id)=>({...m,id,totals:plateSum(m.foods.map(k=>plateFood(k)))}))
+ const query=' '+norm(text)+' '
+ const match=m=>m.foods.reduce((sum,k)=>sum+Math.max(0,...[k,foods[k][0],...(foods[k][6]||'').split(',')].map(norm).filter(v=>v&&query.includes(' '+v+' ')).map(v=>v.length)),0)
+ const named=options.filter(match).sort((a,b)=>match(b)-match(a))[0]
  if(named)return {...named,why:''}
  if(/breakfast/.test(text))return {...options[2],why:''}
  if(!context)return {...options[0],why:''}
- const rows=todayMeals(),left=Math.max(0,prefs().p-sum(rows,'p')),energy=Math.max(0,state.cal-sum(rows,'kcal'))
- const score=x=>Math.min(left,x.totals.p)-Math.max(0,x.totals.kcal-energy)/10
- return {...options.sort((a,b)=>score(b)-score(a))[0],why:' Compared with your logged protein and calories today.'}
+ const top=kitchenRank(kitchenTargets())[0]
+ return {...options[top.id],why:' Based on today’s remaining targets and recent meals.'}
 }

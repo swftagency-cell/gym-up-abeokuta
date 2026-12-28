@@ -107,7 +107,7 @@ function mealRowHtml(m,i,includeDate=false){
 }
 function nutritionPage(){
  return head('Nutrition','Food',btn('barcode',I('ScanBarcode',18)+'Barcode','pill')+btn('food',I('Plus')+'Add food','primary','Add food'))+
- `<section class="two"><div>${nutrition()}<div class="card mealShortcuts">${btn('dishSaved',I('Bookmark',17)+'Usual meals','pill')}${btn('dishBuild',I('Plus',17)+'Build a plate','pill')}</div><div class="card"><h2>Daily goals</h2>${listItem('Target',number(state.cal)+' kcal','Edit calorie and workout goals',circle('profile','Pencil','Edit daily goals'))}${note('Targets can be edited in your dashboard. Food energy and nutrients are estimates and vary by recipe and serving size.')}</div></div>
+ `<section class="two"><div>${nutrition()}<div class="card kitchenEntry">${tile('kit11Tab:ideas','Utensils','My kitchen','Meal ideas, recipes and frequent foods')}</div><div class="card mealShortcuts">${btn('dishSaved',I('Bookmark',17)+'Usual meals','pill')}${btn('dishBuild',I('Plus',17)+'Build a plate','pill')}</div><div class="card"><h2>Daily goals</h2>${listItem('Target',number(state.cal)+' kcal','Edit calorie and workout goals',circle('profile','Pencil','Edit daily goals'))}${note('Targets can be edited in your dashboard. Food energy and nutrients are estimates and vary by recipe and serving size.')}</div></div>
  <div class="card"><div class="between"><h2>Today’s meals</h2><small>${todayMeals().length} logged</small></div>${state.meals.map((m,i)=>m.day===key()?mealRowHtml(m,i,false):'').join('')||empty('Scan a meal, scan a barcode, or add food to get started.')}
  <div class="fields" style="margin-top:12px">${btn('scan',I('ScanLine')+'Scan meal photo','primary orange wide')}${btn('barcode',I('ScanBarcode')+'Scan barcode','primary wide')}</div>
  ${state.meals.some(m=>m.day!==key())?'<h3>Earlier meals</h3>'+state.meals.map((m,i)=>m.day!==key()?mealRowHtml(m,i,true):'').join(''):''}</div></section>`
@@ -124,6 +124,9 @@ setInterval(()=>{if($('#timer'))$('#timer').textContent=timeText()},500)
 function confirmAction(t,sub,action,label){dialog(t,note(sub)+btn(action,label,'primary wide')+btn('close','Cancel','wide text'))}
 function toggle(arr,x){if(arr.includes(x))arr.splice(arr.indexOf(x),1);else arr.push(x)}
 function action(a,arg){
+ if(a.startsWith('guide'))return guideAction(a,arg)
+ if(a.startsWith('kit11'))return kitchenAction(a,arg)
+ if(a.startsWith('show11'))return showAction(a,arg)
  if(a.startsWith('rc'))return recoveryAction(a,arg)
  if(a.startsWith('mb'))return mobileAction(a,arg).catch(failHub)
  if(a.startsWith('rp'))return rpAction(a,arg)
@@ -217,6 +220,8 @@ document.addEventListener('change',e=>{if(e.target.id==='week'){week=+e.target.v
 document.addEventListener('submit',e=>{
  e.preventDefault();const form=e.target, f=Object.fromEntries(new FormData(form)),id=form.dataset.id
  for(const el of form.querySelectorAll('input[required],textarea[required]'))if(!el.value.trim()){el.focus();toast('Please enter a value');return}
+ if(form.id==='kitchenRecipe')return saveRecipe(f)
+ if(form.id==='recipePortion')return plateStart([batchRow(state.cookbook[+id],+f.amount)],'Recipe · Per serving','MANUAL')
  if(form.id==='mbCheck')return mobileResults(f)
  if(form.id.startsWith('rp'))return rpSubmit(form,f,id)
  if(form.id.startsWith('jr'))return jSubmit(form,f)

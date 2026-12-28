@@ -9,7 +9,7 @@ const labelCount=(n,label)=>number(n)+' '+label+(n===1?'':'s')
 const publicRole=m=>[m.role,m.specialty].filter(Boolean).join(' · ')
 const publicShop=id=>items().filter(x=>x.owner===id&&x.status==='Listed'&&!hidden(x.id))
 const visiblePosts=()=>posts().filter(x=>!hidden(x.id)&&!linked('mute',x.owner))
-const peopleRank=m=>interestScore(m.specialty)+(isCreator(m)?10:0)+(m.specialty?2:0)+(m.photo||m.pic?1:0)+(m.bio?1:0)
+const peopleRank=m=>showAffinity(m)+interestScore(m.specialty)+(isCreator(m)?10:0)+(m.specialty?2:0)+(m.photo||m.pic?1:0)+(m.bio?1:0)
 const suggestedPeople=()=>members().filter(m=>!own(m.id)&&!linked('mute',m.id)&&!linked('follow',m.id)).sort((a,b)=>peopleRank(b)-peopleRank(a))
 function profileCounts(m){
  const totals=[[m.followers||0,'Followers'],[m.following||0,'Following']]
@@ -59,9 +59,10 @@ function community(){
  return head('Discover','Community',refresh()+btn('xpost',I('Plus',18)+'New post','primary tool','New post'))+exploreBar()+warning()+
  `<section class="socialGrid">
  <div class="socialMain">${circleBar()}
+ ${showTray()}
  <div class="discoverTools">${btn(me?'xperson:'+me.id:'xmember',me?avatar(me.id):I('CircleUserRound',29),'myFace','My community profile')}
  ${btn('levelPick',I('SlidersHorizontal',16)+E(prefs().experience),'pickTraining','Training experience')}
- ${btn('socialWeek',I('TrendingUp',17)+'Share progress','text')}</div>
+ ${btn('show11Card',I('TrendingUp',17)+'Share progress','text')}</div>
  <div class="feedNav">${['For you','Following','Latest','Saved'].map(v=>btn('xfeed:'+v,v,v===feed?'current':'',v+' feed').replace('type="button"','type="button" aria-pressed="'+(v===feed)+'"')).join('')}${btn('levelProgress',I('Trophy',17),feed==='Progress'?'current':'','Milestones feed')}</div>
  ${feed==='Progress'?'<div class="between"><b>Milestones</b>'+btn('levelProgress','Clear','text')+'</div>':''}
  ${selected.map(postCard).join('')||`<div class="welcomeFeed">${photo('squad')}<div><h2>${emptyFeed[0]}</h2><p>${emptyFeed[1]}</p>${btn(emptyFeed[2],emptyFeed[3],'primary orange')}</div></div>`}
@@ -80,7 +81,7 @@ function personPage(id){
  dialog('Profile',`${muted?'':creatorBanner(m)}<div class="profileBanner">${avatar(id)}<h2>${E(m.name)}</h2>${profileRank(m)}<small>${E(publicRole(m))}${m.demo?' · Example profile':followsMe(id)?' · Follows you':''}</small><p>${E(m.bio||'')}</p>${profileCounts(m)}
  ${muted?'':follow(id)} ${btn('xcopy:profile/'+id,I('Share2',15)+'Share profile','pill')}</div>
  ${!muted&&!mine&&followsMe(id)?btn('rpNew:'+id,I('Users',16)+'Invite as training partner','primary wide'):''}
- ${muted?'':creatorBio(m)}
+ ${muted?'':creatorBio(m)+showProfile(id)}
  ${!mine&&hub.me?btn('levelBlock:'+id,'Block member','text wide')+(followsMe(id)?btn('levelRemove:'+id,'Remove follower','text wide'):''):''}
  ${!mine?btn('xmute:'+id,muted?'Unmute member':'Mute member','text wide'):btn('xstudio','Open seller studio','primary wide')}
  ${shop.length&&!muted?'<h3>Storefront</h3>'+shop.map(x=>btn('xitem:'+x.id,visual(x)+`<span class="grow"><b>${E(x.title)}</b><small>${E(x.category)}</small></span>${cash(x.price)}`,'orderRow')).join(''):''}

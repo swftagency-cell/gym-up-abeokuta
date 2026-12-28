@@ -84,6 +84,10 @@ console.log('Local multi-food estimates passed')
 run('const sum='+source('app').split('const sum=')[1].split('const bar=')[0])
 run('const inUnit=n=>n,val=String')
 run(source('journal'))
+run(source('regional'))
+run(source('kitchen'))
+run('const pgDose='+source('programmes').split('const pgDose=')[1].split('\n')[0])
+run(source('guidance'))
 run(`
 const rows=[0,1,2].map(n=>({day:key(-n),mins:30,setLog:[
  {exercise:'Dumbbell row',reps:8,kg:10},{exercise:'Dumbbell row',reps:10,kg:9},
@@ -131,3 +135,63 @@ ok.equal(mobileCursor(0,'b',offlineDays),0)
 ok.equal(mobileCursor(0,'a',[{remove:'deleted',entry:offlineDays[0].entry}]),0)
 `)
 console.log('Daily effort, previous training, check-in expiry and offline programme progress passed')
+
+run(`
+state.workouts=[]
+state.meals=[]
+state.checkIn=null
+const newWeek=buildWeek({days:[weekDay(0),weekDay(2),weekDay(4)],focus:'Build strength',kit:'Gym',minutes:30,place:'Gym',level:'Intermediate'})
+newWeek.days[1].completed=crypto.randomUUID()
+const snapshot=JSON.stringify(newWeek)
+const swapped=weekProposal(newWeek,'Bodyweight')
+ok.equal(snapshot,JSON.stringify(newWeek))
+ok.equal(swapped.changes.length,2)
+ok.equal(JSON.stringify(swapped.week.days[1]),JSON.stringify(newWeek.days[1]))
+ok(swapped.week.days.filter(d=>!d.completed).every(d=>d.moves.every(m=>pgMove(m.name).kit==='Bodyweight')))
+ok.equal(weekProposal(swapped.week).changes.length,0)
+state.checkIn={...ready,day:key(),sore:0}
+const recoveryWeek=weekProposal(newWeek)
+ok.equal(pgCategory(recoveryWeek.week.days[0]),'Mobility')
+ok.equal(recoveryWeek.week.days[0].date,key())
+ok.equal(recoveryWeek.changes.length,1)
+state.checkIn=null
+state.workouts=[log('Easy',1),log('Easy',3)]
+const targeted={...newWeek,days:[{date:key(1),title:'Basics',mins:12,moves:[{...move(),rest:60}]}]}
+ok.equal(weekProposal(targeted).week.days[0].moves[0].amount,11)
+ok.equal(weekProposal(weekProposal(targeted).week).changes.length,0)
+targeted.days[0].date=key(-1)
+ok.equal(weekProposal(targeted,'Chair').changes.length,0)
+ok.equal(Object.keys(regionalFoods).length,27)
+for(const id of Object.keys(regionalFoods))ok(plateCalc(plateFood(id)).valid)
+const dish=localDescription('200 g acha and two eggs')
+ok.equal(dish.missing.length,0)
+ok.equal(dish.rows[1].portion,100)
+ok.equal(plateSum(dish.rows).kcal,433)
+ok.equal(batchTotals(dish.rows,4).kcal,108)
+ok.equal(plateSum([batchRow({name:'Meal',rows:dish.rows,yield:4},4)]).kcal,433)
+ok.equal(plateSum([batchRow({name:'Meal',rows:dish.rows,yield:4},1)]).kcal,108)
+ok.equal(plateSum([batchRow({name:'Meal',rows:dish.rows,yield:4},0)]).valid,false)
+ok.equal(kitchenRank([650,35,65,25]).length,12)
+ok.equal(jIdea('meal idea with fonio',false).id,5)
+ok.equal(jIdea('meal idea with kenkey',false).id,6)
+state.meals=[{name:'Egg',day:key(-3)},{name:'Egg',day:key()},{name:'Fonio',day:key()}]
+ok.equal(recentPlates()[0].i,1)
+ok.equal(recentPlates()[0].count,2)
+`)
+console.log('Plan previews, completed days, recovery, regional meals, servings and recent meals passed')
+
+run(source('studio11'))
+run(`
+const members=()=>[{id:'friend'},{id:'muted'},{id:'pending'}]
+const creatorPage=id=>({verified:id!=='pending'})
+const linked=(type,id)=>type==='mute'&&id==='muted'
+const creatorInfo=()=>({clips:['muted','friend','pending','excluded'].map(owner=>({owner,id:owner,exercise:'Wall push-up'}))})
+const filmPath=i=>String(i)
+const currentClips=showList().filter(x=>x.owner)
+ok.equal(currentClips.length,1)
+ok.equal(currentClips[0].owner,'friend')
+ok.equal(showAffinity({id:'friend'}),0)
+state.savedClips=['cfriend']
+ok.equal(showAffinity({id:'friend'}),12)
+`)
+console.log('Visible creator clips and saved clip preferences passed')

@@ -56,7 +56,7 @@ function plateView(){
  <input type="number" required inputmode="${r.grams?'numeric':'decimal'}" data-portion="${i}" aria-label="${E(r.name)} in ${r.grams?'grams':'servings'}" min="${r.grams?1:0.1}" step="${r.grams?1:0.1}" max="${r.grams?5000:25}" value="${r.portion}">
  <small>${r.grams?'g':'serv.'}</small>${btn('dishMore:'+i,'+','round','Increase '+E(r.name))}<b id="part${i}"></b></div>
  <div class="dishFactors">${[.5,1,1.5,2].map((n,k)=>btn('dishFactor:'+i+'_'+n,['½','1×','1½','2×'][k],'','Set '+E(r.name)+' to '+n+' times original portion')).join('')}${btn('dishAdjust:'+i,'Edit macros','text')}</div></article>`
- dialog('Review meal',`<form id="plateReview">
+ dialog(p.batch?'Recipe ingredients':'Review meal',`<form id="plateReview">
  <div class="plateSummary"><div>${pgTag(E(p.via))}<div id="plateEnergy"></div></div>${p.image?'<img alt="Your plate" src="'+p.image+'">':''}<small aria-live="polite" id="plateMacros"></small></div>
  ${p.label?note('Compare each number and serving size with the packaging before logging.'):''}
  ${p.undo?btn('dishUndo','Undo re-scan','text wide'):''}
@@ -65,13 +65,17 @@ function plateView(){
  <small>Send this photo and correction to Gemini through Gym Up. A new estimate replaces your edits. You can undo it.</small>
  ${btn('dishRetry','Re-scan with Gemini','pill wide')}</details>`:''}
  ${p.missing.length?note('Check for missing items · '+E(p.missing.join(', '))):''}
+ ${p.rows.length>1?'<div class="gRow"><b>'+labelCount(p.rows.length,'item')+'</b><small>Adjust each portion below</small></div>':''}
  ${p.rows.map(row).join('')}
  ${p.rows.length<20?btn('dishAdd',I('Plus',16)+'Add food','pill wide'):''}
- ${slotSelectHtml(p.slot)}
+ ${p.batch?'':slotSelectHtml(p.slot)}
+ ${p.batch?'':btn('kit11Save',I('Bookmark',15)+' Save as a recipe','text wide')}
+ <div ${p.batch?'hidden':''}>
  <label class="opt"><input id="savePlate" type="checkbox" ${p.save?'checked':''}>${hub.signed?'Save to my usual meals':'Save as a usual meal on this device'}</label>
  <div id="plateNickname" ${p.save?'':'hidden'}>${input('Meal name','mealTitle',p.title,'maxlength="45" placeholder="My usual lunch"')}</div>
+ </div>
  ${note('Estimates vary by recipe. Check the foods and amounts before logging. Photos are excluded from your log.')}
- <button type="submit" id="plateConfirm" class="primary orange wide">Confirm & log meal</button>
+ <button type="submit" id="plateConfirm" class="primary orange wide">${p.batch?'Calculate servings':'Confirm & log meal'}</button>
  ${btn('scan','Start over','wide text')}</form>`)
  plateStats()
 }
@@ -79,14 +83,14 @@ function plateChoices(query){
  const norm=v=>v.toLowerCase().replace(/[^a-z0-9]/g,'')
  const needle=norm(query)
  const alias=new Map((hub.foods||[]).map(f=>[f.name.toLowerCase(),f.aliases||'']))
- const matches=Object.entries(foods).filter(([id,r])=>norm(r[0]+' '+id+' '+(alias.get(r[0].toLowerCase())||'')).includes(needle))
+ const matches=Object.entries(foods).filter(([id,r])=>norm(r[0]+' '+id+' '+(r[6]||'')+' '+(alias.get(r[0].toLowerCase())||'')).includes(needle))
  .sort((a,b)=>Number(norm(b[1][0]).startsWith(needle))-Number(norm(a[1][0]).startsWith(needle))||a[1][0].localeCompare(b[1][0]))
  return matches.map(([id,r])=>btn('dishPick:'+id,'<span>'+E(r[0])+'</span><small>'+number(r[1])+' kcal / 100 g</small>','dishOption')).join('')||empty('No matches. Add the details from the label below.')
 }
 function dishSearch(index){
  plateDraft.index=index
  dialog(index<0?'Add food':'Replace food',btn('dishBack',I('ChevronLeft',15)+'Review meal','text')+
- '<label>Search foods<input id="dishQuery" type="search" placeholder="Jollof, suya, plantain…"></label><div id="dishMatches">'+plateChoices('')+'</div>'+btn('dishManual','Enter nutrition manually','pill wide'))
+ '<label>Search foods<input id="dishQuery" type="search" placeholder="Jollof, suya, plantain…"></label><small>Includes 27 foods from FAO/INFOODS Western Africa 2019 · per 100 g</small><div id="dishMatches">'+plateChoices('')+'</div>'+btn('dishManual','Enter nutrition manually','pill wide'))
 }
 function dishSaved(){
  dialog('Usual meals',note(hub.signed?'Saved to your account. Review portions each time.':'Saved privately on this device. Review portions each time.')+((state.usualMeals||[]).map((p,i)=>listItem('Utensils',p.title,p.rows.length+' foods · '+plateSum(p.rows).kcal+' kcal',circle('dishReuse:'+i,'Plus','Review '+E(p.title))+circle('dishForget:'+i,'Trash2','Forget '+E(p.title)))).join('')||empty('Select “Save as a usual meal” on your next review.'))+btn('scan','Scan food','primary wide'))
@@ -111,7 +115,7 @@ function dishAction(a,id){
  if(a==='dishCandidates'){
   const rows=Array.from(modal.querySelectorAll('[name=candidate]:checked'),el=>plateFood(el.value))
   if(!rows.length)return toast('Select a food or choose other foods')
-  return plateStart(rows,'On-device suggestions','LOCAL_LIBRARY',$('.scanFrame img')?.src||'')
+  return plateStart(rows,'On-device suggestions','LOCAL_LIBRARY',$('.scanFrame img')?.src||'',[],{flags:rows.map(()=>'Selected match · Verify portion')})
  }
  if(a==='dishPhoto')return plateStart([],'Manual review','MANUAL',$('.scanFrame img')?.src||'')
  if(a==='dishBuild')return plateStart([],'Build a plate')
@@ -156,6 +160,7 @@ function plateLog(f){
  const {valid,...total}=plateSum(p.rows)
  if(!valid)return toast('Check the quantities first')
  const name=p.rows.map(x=>x.name).join(' + ')
+ if(p.batch)return recipeEditor()
  if(p.save){
   const title=f.mealTitle?.trim()||name.slice(0,45)
   state.usualMeals=[{title,rows:structuredClone(p.rows)},...(state.usualMeals||[]).filter(r=>r.title!==title)].slice(0,24)
@@ -190,7 +195,7 @@ function localDescription(text){
   const count=!mass&&t.match(/^(\d+(?:\.\d+)?)\s*(?:(?:cooking )?(spoon|piece|serving|ball|slice|wrap|ladle)s?\s+)?(?:of )?/)
   const name=norm(t.replace(mass?.[0]||count?.[0]||'','')).replace(/\b(egg|plantain|banana|orange|apple)s\b/g,'$1')
   const db=(hub.foods||[]).find(f=>[f.name,f.name.split('(')[0],...(f.aliases||'').split(',')].some(a=>name&&norm(a)===name))
-  const id=Object.keys(aliases).find(id=>aliases[id].includes(name))||Object.keys(foods).find(id=>[norm(id),norm(foods[id][0].split('(')[0])].includes(name))
+  const id=Object.keys(aliases).find(id=>aliases[id].includes(name))||Object.keys(foods).find(id=>[norm(id),norm(foods[id][0].split('(')[0]),...(foods[id][6]||'').split(',').map(norm)].includes(name))
   const useDb=db&&(!id||count?.[2]||!aliases[id])
   const row=useDb?{name:db.name,base:100,portion:db.grams,label:db.servingLabel,grams:true,values:[db.kcal100,db.p100,db.c100,db.f100].map(Number)}:id&&plateFood(id)
   if(!row||!name||rows.length>=20){missing.push(raw);continue}
@@ -206,7 +211,7 @@ function localDescription(text){
  return {rows,missing}
 }
 function estimatePlate(ai,image='',label=false){
- const flags=ai.items.map((x,i)=>x.certainty==='LOW'?'Check identity':label?'Check the printed column':x.certainty==='MEDIUM'?'Check portion':'')
+ const flags=ai.items.map(x=>label?'Check the printed column':x.certainty==='LOW'?'Uncertain match · Check food':x.certainty==='HIGH'?'Likely match · Verify amount':x.certainty==='MEDIUM'?'Possible match · Check portion':'Estimated · Check portion')
  const via=label?'Gemini · Label':ai.mode==='GEMINI_LIVE'?'Gemini · '+(image?'Photo':'Description'):'Catalogue · Description'
  const missing=Array.isArray(ai.unmatched)?ai.unmatched.slice():[]
  if(ai.partial)missing.push('Some estimates were incomplete')
