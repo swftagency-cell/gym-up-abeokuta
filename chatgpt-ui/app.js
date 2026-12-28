@@ -84,8 +84,13 @@ function challenge(){
  const done=[...new Set(state.workouts.filter(w=>w.day>=state.start&&(Date.parse(w.day)-Date.parse(state.start))/86400000<28).map(w=>w.day))].length
  const extraCount=hub.challengeStats?.enrolledCount||0
  return `<div class="card challenge"><div class="between"><h2>Crew challenge</h2>${circle('challenge','ChevronRight','View challenge')}</div>
- <div class="badgeArt"><img src="medal.svg" alt=""></div><div class="challengeCopy"><div class="label">${state.joined?elapsed>=28?'Finished':28-elapsed+' days left':'Open to join'}</div><h3>4-week<br>consistency</h3></div>
- <div class="people"><small>${extraCount?number(extraCount)+' joined':'Start your own streak'}</small></div>
+ <div class="challengeBody">
+  <div class="challengeCopy"><div class="label">${state.joined?elapsed>=28?'Finished':28-elapsed+' days left':'Open to join'}</div>
+   <h3>4-week<br>consistency</h3>
+   <small>${extraCount?number(extraCount)+' joined':'Train on 16 days'}</small>
+  </div>
+  <div class="badgeArt"><img src="medal.svg" alt=""></div>
+ </div>
  ${state.joined?`<div class="between result"><b>${done} / 16 days</b><small>${Math.min(100,Math.round(100*done/16))}%</small></div>${bar(done*100/16)}`:btn('join','Join challenge','primary')}</div>`
 }
 function nearby(){
