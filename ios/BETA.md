@@ -1,6 +1,6 @@
 # Gym Up · iPhone beta
 
-Version 1.0 · Build 3 · iPhone · iOS 16 or newer
+Version 1.0 · Build 4 · iPhone · iOS 16 or newer
 Bundle ID `com.gymup.abeokuta.dashboard`
 
 ### Store listing draft
@@ -39,6 +39,7 @@ Help test Gym Up on iPhone. Try a session, log a meal and check that your privac
 8. Scroll Today until the workout photo moves behind the compact title. Confirm that the status icons stay legible and the controls clear the Dynamic Island. Switch between Light, Dark and System.
 9. Swipe to Train and back. Check that Today keeps its scroll position. Tap Today again to return to the top. Check the last item on every tab clears the floating bar.
 10. Open the account menu and drag its handle down to dismiss it. Confirm a form stays open during the same gesture and that typing keeps the focused field visible.
+11. Switch between Today and Progress with a profile photo set. Verify the photo stays visible and the screen never fades to black. Check that the challenge description clears the medal and button at all phone widths.
 
 ### Before submitting to Apple
 

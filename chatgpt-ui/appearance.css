@@ -118,7 +118,7 @@ body #boot{position:fixed;inset:0;display:grid;place-items:center;z-index:10000;
 [data-theme=dark] :is(.eyebrow,nav button,.text,.note,.empty,.privacyTag,.placeOption small,.movement small,.fulfill,.libCount,.feedNav button,.figures small,.setTitle small,.setHead,.filmNote span,.lastTime,.menuRow>svg,.personSummary>svg,.networkCounts .text,.networkCounts span,.shareBar .composeBtn,.welcomeBody p,.welcomeBody small,.qStep>p,.stepTitle,.orLine,.choice svg,.creatorTile p,.myHealth p,.healthTiles small,.demoRoster small.caption,.deliveryModes button,.segments button,.setTick){color:var(--tone)}
 [data-theme=dark] :is(#cloudStatus,#placeList h3){color:var(--muted)}
 [data-theme=dark] :is(.settingGroup>*+*,.menuRow+.menuRow,.feedNav,.authMain.alt,.choice,.setTick,.widgetRow){border-color:var(--line)}
-[data-theme=dark] :is(.menuIcon,.segments,.deliveryModes,.joinPeople,.shot,.empty,.upload,.healthTiles button,.story .attached,.profileBanner,.visionChoice,.stepBars i,.authMain:disabled,.setMeter,.track,.people small,.healthPair img,.art){background:var(--raised)}
+[data-theme=dark] :is(.menuIcon,.segments,.deliveryModes,.joinPeople,.shot,.empty,.upload,.healthTiles button,.story .attached,.profileBanner,.visionChoice,.stepBars i,.authMain:disabled,.setMeter,.track,.healthPair img,.art){background:var(--raised)}
 [data-theme=dark] :is(input:not([type=checkbox]),textarea,form select,select,.landingChoice select,.qStep input,.setRow input:focus){background-color:var(--raised);border-color:#494d47;color:var(--ink)}
 [data-theme=dark] select{background-image:url("data:image/svg+xml,%3Csvg width='16' height='16' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m6 9 6 6 6-6' fill='none' stroke='%23eee' stroke-width='2'/%3E%3C/svg%3E")}
 [data-theme=dark] body :is(.search input,.libSelect select,.logged input){background:transparent;border:none}
@@ -145,7 +145,6 @@ body #boot{position:fixed;inset:0;display:grid;place-items:center;z-index:10000;
 [data-theme=dark] .ring circle:first-child{stroke:var(--raised)}
 [data-theme=dark] .ring circle:last-child{stroke:#5c605a}
 [data-theme=dark] .column{background:repeating-linear-gradient(135deg,#292c29,#292c29 3px,#343733 3px,#343733 5px)}
-[data-theme=dark] .people :is(img,small){border-color:var(--surface)}
 [data-theme=dark] .logged{background:#2a392e}
 [data-theme=dark] .logged .setTick{background:#c6e8c9;color:#203524}
 [data-theme=dark] .live .primary{background:#343632;color:white}

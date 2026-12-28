@@ -5,32 +5,38 @@
   --edge-top:max(env(safe-area-inset-top,0px),var(--phone-top,0px));
   --edge-bottom:max(env(safe-area-inset-bottom,0px),var(--phone-bottom,0px));
   --dock-gap:max(12px,var(--edge-bottom));
-  --edge-veil:rgba(246,246,244,.76);
-  --edge-glass:rgba(255,255,254,.87);
+  --edge-tint:246,246,244;
+  --edge-glass:rgba(255,255,253,.78);
+  --edge-sheen:rgba(255,255,255,.44);
   --edge-stroke:rgba(20,22,20,.11);
   --edge-pill:rgba(255,98,34,.115);
   scroll-padding-block:calc(var(--edge-top) + 70px) calc(var(--dock-gap) + 82px)
  }
  :root[data-theme=dark]{
-  --edge-veil:rgba(18,20,18,.72);
-  --edge-glass:rgba(29,31,29,.85);
+  --edge-tint:18,20,18;
+  --edge-glass:rgba(24,26,24,.76);
+  --edge-sheen:rgba(255,255,255,.052);
   --edge-stroke:rgba(255,255,255,.15);
   --edge-pill:rgba(255,145,90,.12)
  }
  body:not(.entrance) main.wrap{padding-block:calc(var(--edge-top) + 68px) calc(var(--dock-gap) + 98px)}
  .entrance .entryLayout{padding-top:var(--edge-top);padding-bottom:var(--edge-bottom)}
  .entrance .entryLayout.welcome{padding-top:max(12px,var(--edge-top))}
+ /* Use one short page motion instead of stacking card fades on every refresh. */
+ main :is(.myGrid,.accessLinks,.profilePanel,.dashboard,.secondary,.two,.three,
+  .settingsLayout,.shelf,.socialGrid,.studio,.product,.story,.routineCard){animation:none}
  /* Blur the backdrop alone so the fixed tabs remain relative to the viewport. */
  html[data-theme] header{
   position:fixed;inset:0 0 auto;z-index:20;padding-top:var(--edge-top);
   background:transparent;border:0
  }
  header:before{
-  content:'';position:absolute;inset:0 0 -20px;pointer-events:none;
-  background:var(--edge-veil);
-  -webkit-backdrop-filter:blur(21px) saturate(135%);backdrop-filter:blur(21px) saturate(135%);
-  -webkit-mask-image:linear-gradient(black calc(100% - 26px),transparent);
-  mask-image:linear-gradient(black calc(100% - 26px),transparent)
+  content:'';position:absolute;inset:0 0 -24px;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(var(--edge-tint),.86),
+   rgba(var(--edge-tint),.71) var(--edge-top),rgba(var(--edge-tint),.54) 100%);
+  -webkit-backdrop-filter:blur(19px) saturate(128%);backdrop-filter:blur(19px) saturate(128%);
+  -webkit-mask-image:linear-gradient(black calc(100% - 39px),#000c calc(100% - 25px),#0003 calc(100% - 10px),transparent);
+  mask-image:linear-gradient(black calc(100% - 39px),#000c calc(100% - 25px),#0003 calc(100% - 10px),transparent)
  }
  header .top{position:relative;height:68px;gap:6px}
  header .brand{position:relative;min-width:0;justify-content:flex-start}
@@ -49,13 +55,15 @@
   position:fixed;left:0;right:0;bottom:var(--dock-gap);margin:auto;
   width:min(448px,calc(100% - 28px));height:68px;padding:5px;gap:0;
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
-  border:1px solid var(--edge-stroke);border-radius:40px;background:var(--edge-glass);
-  box-shadow:0 7px 24px #0002,0 2px 5px #0001,inset 0 1px #ffffff17;
-  -webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%)
+  border:1px solid var(--edge-stroke);border-radius:40px;
+  background:linear-gradient(165deg,var(--edge-sheen),transparent 68%),var(--edge-glass);
+  box-shadow:0 8px 26px #0002,0 2px 6px #0001,inset 0 1px 0 #ffffff21;
+  -webkit-backdrop-filter:blur(26px) saturate(155%);backdrop-filter:blur(26px) saturate(155%)
  }
  header .top nav:before{
   content:'';position:absolute;inset:5px auto 5px 5px;
   width:calc((100% - 10px)/5);border-radius:32px;background:var(--edge-pill);
+  box-shadow:inset 0 1px 0 #ffffff14;
   opacity:0;transform:translateX(calc(var(--edge-index,0)*100%));pointer-events:none
  }
  header .top nav.edgeSelected:before{opacity:1}
@@ -76,8 +84,11 @@
  @media(prefers-reduced-motion:no-preference){
   html:not(.stillUI) header .top{transition:height .24s var(--ease)}
   html:not(.stillUI) header .brand :is(img,span){transition:opacity .17s,transform .24s var(--ease)}
-  html:not(.stillUI) header nav:before{transition:transform .32s var(--ease),opacity .16s}
+  html:not(.stillUI) header nav:before{transition:transform .26s cubic-bezier(.22,.8,.2,1),opacity .16s}
   html:not(.stillUI) #hero .heroImg img{translate:0 var(--drift,0px);scale:var(--edge-zoom,1)}
+ }
+ @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  header:before,html[data-theme] header .top nav{background:var(--soft)}
  }
  @media(prefers-reduced-transparency:reduce),(forced-colors:active){
   html[data-theme] header:before,html[data-theme] header .top nav{

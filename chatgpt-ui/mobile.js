@@ -317,9 +317,11 @@ async function mobileAction(a,arg=''){
 // Use one finger and ignore interactive controls, horizontal carousels and forms.
 let mobileTouch,mobileRefreshing=false
 function mobileMotion(){return !document.documentElement.classList.contains('stillUI')&&!matchMedia('(prefers-reduced-motion: reduce)').matches}
+let pageEntrance
 function mobileEntrance(){
+ pageEntrance?.cancel()
  if(!mobileMotion()||!matchMedia('(max-width:760px)').matches||isEntry())return
- main.querySelector('.intro')?.animate([{opacity:.55,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'})
+ pageEntrance=main.animate([{transform:'translateY(5px)'},{transform:'none'}],{duration:200,easing:'cubic-bezier(.2,.75,.25,1)'})
 }
 function mobileHint(text){
  let e=$('#mbPull')

@@ -114,9 +114,28 @@ function headerView(){
  document.title='Gym Up — '+navTitles[page]
  const current=['Discover','Marketplace','Creators'].includes(page)?'Community':page
  window.updateGymHeader?.(navTitles[page],Object.keys(primaryNav).indexOf(current))
- $('nav').innerHTML=Object.entries(primaryNav).map(([name,label])=>btn('nav:'+name,I(name==='Community'?'Compass':pages[name],18)+'<span>'+label+'</span><span class="short">'+label+'</span>',current===name?'active':'',label)).join('')
- document.querySelectorAll('nav .active').forEach(el=>el.setAttribute('aria-current','page'))
- $('#account').innerHTML=circle('nav:Marketplace','ShoppingBag','Marketplace')+circle('alerts','Bell','Notifications',hasUpdates()?'new':'')+btn('umenu',privateAvatar()+I('ChevronDown',16),'profile','Account menu')
+ const nav=$('header nav'),account=$('#account')
+ // Keep the five buttons and the decoded profile image mounted across renders.
+ if(!nav.childElementCount){
+  nav.innerHTML=Object.entries(primaryNav).map(([name,label])=>btn('nav:'+name,I(name==='Community'?'Compass':pages[name],18)+'<span>'+label+'</span><span class="short">'+label+'</span>','',label)).join('')
+ }
+ for(const tab of nav.children){
+  const active=tab.dataset.do==='nav:'+current
+  tab.classList.toggle('active',active)
+  if(active)tab.setAttribute('aria-current','page')
+  else tab.removeAttribute('aria-current')
+ }
+ if(!account.childElementCount){
+  account.innerHTML=circle('nav:Marketplace','ShoppingBag','Marketplace')+circle('alerts','Bell','Notifications')+btn('umenu',I('ChevronDown',16),'profile','Account menu')
+ }
+ account.querySelector('[data-do="alerts"]').classList.toggle('new',hasUpdates())
+ const profile=account.querySelector('.profile'),face=profile.querySelector('.avatar')
+ const template=document.createElement('template')
+ template.innerHTML=privateAvatar()
+ const next=template.content.firstElementChild
+ if(next.matches('img'))next.loading='eager'
+ if(!face)profile.prepend(next)
+ else if(!face.isEqualNode(next))face.replaceWith(next)
 }
 
 const tile=(a,icon,title,detail='')=>btn(a,`<span class="menuIcon">${I(icon,19)}</span><span>${title}${detail?`<small>${E(detail)}</small>`:''}</span>${I('ChevronRight',17)}`,'menuRow')
@@ -346,6 +365,7 @@ document.addEventListener('change',e=>{
 })
 
 function entryView(){
+ $('#account').replaceChildren()
  document.body.classList.add('entrance')
  document.title='Gym Up — '+(page==='Setup'?'Set up your profile':'Sign in')
  const welcome=page==='SignIn'
