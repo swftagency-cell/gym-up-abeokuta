@@ -9,6 +9,7 @@ function applyScheme(mode){
  root.dataset.preference=appearanceModes.includes(mode)?mode:'System'
  root.dataset.theme=selectedMode()==='System'?(schemeQuery.matches?'dark':'light'):selectedMode().toLowerCase()
  document.querySelector('meta[name="theme-color"]').content=root.dataset.theme==='dark'?'#121412':'#f6f6f4'
+ window.syncGymChrome?.()
  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===selectedMode())))
 }
 schemeQuery.addEventListener('change',()=>applyScheme(selectedMode()))
